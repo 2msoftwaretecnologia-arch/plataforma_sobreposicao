@@ -6,7 +6,9 @@
 Apresentação pública da plataforma (sem login): é o que `/` mostra para quem
 não entrou (ver `home` em views.py) e fica também em `/conheca/`. Os mocks de
 mapa, relatório, lote e conversa são ilustrativos: a página não consulta nada
-no servidor, porque as rotas de dados exigem login.
+no servidor, porque as rotas de dados exigem login. As cenas de satélite são
+reais e estáticas (images/landing/: CBERS-4A/INPE, Sentinel-2/Copernicus e
+Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
 {% endcomment %}
 
 <head>
@@ -88,7 +90,58 @@ no servidor, porque as rotas de dados exigem login.
     </div>
 
     <!-- ===== Hero ===== -->
-    <header class="hero" id="topo">
+    <header class="hero lp-hero" id="topo">
+        {% comment %}
+        Imagem real (CBERS-4A WPM, 2 m, INPE, 04/08/2026, área irrigada no
+        Tocantins), recortada pelo landing. Os polígonos são ilustrativos:
+        traçados sobre as estradas, o rio e a mata da própria cena, mas não
+        são o CAR de ninguém — por isso nenhum deles mostra irregularidade.
+        As áreas do cartão saem desses polígonos (1 px ≈ 4 m).
+        {% endcomment %}
+        <div class="lp-hero-scene" aria-hidden="true">
+            <svg viewBox="0 0 2466 1503" preserveAspectRatio="xMaxYMin meet">
+                <defs>
+                    <clipPath id="lp-clip-imovel"><path d="M705 251 L1393 12 L1470 165 L1590 445 L1600 662 L1205 597 L1110 552 L1060 530 L960 492 L840 470 L800 440 L795 360 L780 300 L740 268 Z"/></clipPath>
+                    <pattern id="lp-rl" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                        <rect width="14" height="14" fill="rgba(98, 196, 120, 0.22)"/>
+                        <path d="M0 0v14" stroke="#8fe3a0" stroke-width="2.5" stroke-opacity="0.75"/>
+                    </pattern>
+                </defs>
+                <image href="{% static 'analysis/images/landing/cena-fazenda-irrigada.webp' %}" width="2466" height="1503" fetchpriority="high"/>
+                <g transform="translate(547 113)">
+                    <!-- CAR vizinhos -->
+                    <g class="lp-sc-neighbor">
+                        <path d="M1205 605 L1600 670 L1575 830 L1250 790 L1190 700 Z"/>
+                        <path d="M470 160 L790 470 L700 560 L380 260 Z"/>
+                    </g>
+                    <!-- APP do rio (faixa) e a parte dela dentro do imóvel -->
+                    <path class="lp-sc-app" d="M253 -18 C 313 -43, 413 -68, 463 -55 S 503 -23, 505 0 C 512 60, 528 140, 560 195 S 650 252, 715 262 S 785 300, 795 360 S 790 440, 830 467 S 960 490, 1030 520 S 1120 570, 1150 625 S 1168 740, 1195 815 S 1232 905, 1262 965 S 1350 985, 1410 950 S 1520 875, 1575 895 S 1600 990, 1615 1060 S 1720 1150, 1800 1190 S 1880 1210, 1919 1212"/>
+                    <path class="lp-sc-app is-in" clip-path="url(#lp-clip-imovel)" d="M505 0 C 512 60, 528 140, 560 195 S 650 252, 715 262 S 785 300, 795 360 S 790 440, 830 467 S 960 490, 1030 520 S 1120 570, 1150 625"/>
+                    <!-- Reserva Legal -->
+                    <path class="lp-sc-rl" d="M1470 165 L1590 445 L1600 662 L1445 638 L1466 590 L1464 525 L1378 515 L1368 420 L1370 290 L1420 225 Z"/>
+                    <!-- Imóvel -->
+                    <path class="lp-sc-imovel" d="M705 251 L1393 12 L1470 165 L1590 445 L1600 662 L1205 597 L1110 552 L1060 530 L960 492 L840 470 L800 440 L795 360 L780 300 L740 268 Z"/>
+                    <!-- Rótulos -->
+                    <g class="lp-sc-labels">
+                        <text x="1010" y="292" class="is-gold">Imóvel · 547,4 ha</text>
+                        <text x="1478" y="420" class="is-green">Reserva Legal</text>
+                        <text x="842" y="535" transform="rotate(12 842 535)" class="is-teal">APP · 30 m</text>
+                        <text x="1300" y="760" transform="rotate(8 1300 760)">CAR vizinho</text>
+                    </g>
+                </g>
+                <!-- Norte e escala (500 m ≈ 125 px) -->
+                <g class="lp-sc-chrome" transform="translate(2300 60)">
+                    <path d="M0 -26 L12 12 L0 4 L-12 12 Z"/>
+                    <text x="0" y="40">N</text>
+                </g>
+                <g class="lp-sc-chrome" transform="translate(2120 150)">
+                    <rect x="0" y="0" width="125" height="9"/>
+                    <rect x="0" y="0" width="62.5" height="9" class="is-dark"/>
+                    <text x="62" y="40">500 m</text>
+                </g>
+            </svg>
+            <p class="lp-hero-credit">Imagem real CBERS-4A · 2 m · INPE · ago/2026 &middot; polígonos ilustrativos</p>
+        </div>
         <div class="container">
             <div class="hero-grid">
                 <div class="reveal visible">
@@ -121,61 +174,28 @@ no servidor, porque as rotas de dados exigem login.
                     </div>
                 </div>
 
-                <!-- Mock do resultado (ilustrativo) -->
-                <div class="map-card reveal visible reveal-delay-2" aria-hidden="true">
-                    <div class="map-box">
-                        <div class="map-header">
+                <!-- Painel do resultado sobre a cena (ilustrativo) -->
+                <div class="lp-hero-panel reveal visible reveal-delay-2" aria-hidden="true">
+                    <div class="lp-hud">
+                        <div class="lp-hud-head">
                             <div>
-                                <div class="map-title">Resultado da análise</div>
-                                <div class="map-subtitle">Imóvel de exemplo &bull; 412,6 ha</div>
+                                <div class="lp-hud-title">Resultado da análise</div>
+                                <div class="lp-hud-sub">Imóvel de exemplo &bull; 547,4 ha</div>
                             </div>
                             <span class="online">26 bases</span>
                         </div>
-                        <div class="mini-map lp-hero-map">
-                            <svg class="terrain" viewBox="0 0 500 420" preserveAspectRatio="xMidYMid slice">
-                                <g fill="none" stroke="rgba(58,122,75,0.2)" stroke-width="1.3">
-                                    <path d="M-20 70 C 90 40, 190 100, 300 75 S 480 40, 540 70"/>
-                                    <path d="M-20 125 C 90 95, 200 155, 310 130 S 480 95, 540 125"/>
-                                    <path d="M-20 180 C 90 150, 210 210, 320 185 S 480 150, 540 180"/>
-                                    <path d="M-20 235 C 90 205, 220 265, 330 240 S 480 205, 540 235"/>
-                                    <path d="M-20 290 C 90 260, 230 320, 340 295 S 480 260, 540 290"/>
-                                    <path d="M-20 345 C 90 315, 240 375, 350 350 S 480 315, 540 345"/>
-                                </g>
-                                <!-- vizinhos do CAR -->
-                                <g fill="none" stroke="rgba(117,105,79,0.35)" stroke-width="1.2" stroke-dasharray="3 4">
-                                    <path d="M40 120 L 170 110 L 150 215 L 30 230 Z"/>
-                                    <path d="M395 90 L 490 120 L 470 250 L 400 225 Z"/>
-                                    <path d="M210 330 L 345 315 L 360 410 L 220 420 Z"/>
-                                </g>
-                                <!-- rio e APP -->
-                                <path d="M120 -10 C 150 80, 230 120, 250 200 S 330 330, 300 430" fill="none" stroke="rgba(0,191,165,0.22)" stroke-width="26" stroke-linecap="round"/>
-                                <path d="M120 -10 C 150 80, 230 120, 250 200 S 330 330, 300 430" fill="none" stroke="#3b8fc4" stroke-width="2.4"/>
-                                <!-- imóvel -->
-                                <path class="plot" d="M175 125 L 335 100 L 390 195 L 345 290 L 205 305 L 145 220 Z"/>
-                                <!-- PRODES -->
-                                <defs>
-                                    <pattern id="lp-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                                        <rect width="7" height="7" fill="rgba(185,98,47,0.16)"/>
-                                        <path d="M0 0v7" stroke="#b9622f" stroke-width="2.2" stroke-opacity="0.55"/>
-                                    </pattern>
-                                </defs>
-                                <path d="M196 140 L 262 128 L 282 178 L 240 205 L 188 188 Z" fill="url(#lp-hatch)" stroke="#b9622f" stroke-width="1.8"/>
-                            </svg>
-                            <div class="map-alert">
-                                <small><svg class="ico"><use href="#i-alert"/></svg> Ponto de atenção</small>
-                                <strong>PRODES após 2008</strong>
-                                <span class="lp-alert-ha">3,4 ha dentro do imóvel</span>
-                            </div>
-                            <div class="layers-box lp-checks">
-                                <div class="layers-title"><svg class="ico"><use href="#i-shield"/></svg> Verificações</div>
-                                <div class="lp-check"><span>Embargo do IBAMA</span><b class="lp-ok">Não</b></div>
-                                <div class="lp-check"><span>Terra indígena ou quilombola</span><b class="lp-ok">Não</b></div>
-                                <div class="lp-check"><span>Desmatamento (PRODES)</span><b class="lp-warn">3,4 ha</b></div>
-                                <div class="lp-check"><span>Área protegida</span><b class="lp-ok">Não</b></div>
-                            </div>
+                        <div class="lp-legend">
+                            <span><i class="is-gold"></i>Imóvel</span>
+                            <span><i class="is-teal"></i>APP</span>
+                            <span><i class="is-green"></i>Reserva Legal</span>
+                            <span><i class="is-white"></i>CAR vizinho</span>
                         </div>
+                        <div class="lp-check"><span>Embargo do IBAMA</span><b class="lp-ok">Não</b></div>
+                        <div class="lp-check"><span>Terra indígena ou quilombola</span><b class="lp-ok">Não</b></div>
+                        <div class="lp-check"><span>Desmatamento após 2008 (PRODES)</span><b class="lp-ok">Não</b></div>
+                        <div class="lp-check"><span>APP do rio dentro do imóvel</span><b class="lp-info">6,6 ha</b></div>
+                        <div class="lp-check"><span>Reserva Legal declarada</span><b class="lp-info">115,6 ha</b></div>
                     </div>
-                    <p class="lp-mock-note">Exemplo ilustrativo</p>
                 </div>
             </div>
         </div>
@@ -352,6 +372,52 @@ no servidor, porque as rotas de dados exigem login.
             <h2 class="section-title reveal">Volte no tempo até 1984 e veja o que mudou no imóvel.</h2>
             <p class="lp-dark-text reveal">Escolha o sensor, o ano ou o mês e a cena, com a data e a nuvem de cada passagem. O marco de 2008 do Código Florestal fica a um clique de distância.</p>
 
+            {% comment %}
+            Antes e depois com imagens reais do mesmo recorte no Tocantins:
+            Landsat 5 (USGS, 30 m) de jun/2000 e set/2008 e CBERS-4A (INPE,
+            2 m) de jul/2026. O controle é um <input type=range> por cima da
+            cena (arrastar, teclado e toque); landing_page.js move o corte.
+            {% endcomment %}
+            <div class="lp-compare reveal" data-compare>
+                <div class="lp-compare-tabs" role="group" aria-label="Ano da imagem antiga">
+                    <button type="button" data-year="2000" data-src="{% static 'analysis/images/landing/cena-cerrado-2000.webp' %}" data-label="Landsat 5 · 30 m · jun/2000" class="is-on" aria-pressed="true">2000</button>
+                    <button type="button" data-year="2008" data-src="{% static 'analysis/images/landing/cena-cerrado-2008.webp' %}" data-label="Landsat 5 · 30 m · set/2008" aria-pressed="false">2008 <small>Código Florestal</small></button>
+                    <span class="lp-compare-vs">×</span>
+                    <span class="lp-compare-now">2026</span>
+                </div>
+                <div class="lp-compare-stage" style="--pos:60%">
+                    <img src="{% static 'analysis/images/landing/cena-cerrado-2026.webp' %}" alt="Imagem de satélite de 2026: lavouras abertas no cerrado, com um pivô central e matas ao longo dos córregos" width="1200" height="867" loading="lazy">
+                    <div class="lp-compare-before">
+                        <img src="{% static 'analysis/images/landing/cena-cerrado-2000.webp' %}" alt="A mesma área em imagem de satélite antiga" width="1200" height="867" loading="lazy" data-before>
+                    </div>
+                    <span class="lp-compare-tag is-left" data-before-label>Landsat 5 · 30 m · jun/2000</span>
+                    <span class="lp-compare-tag is-right">CBERS-4A · 2 m · jul/2026</span>
+                    <span class="lp-compare-handle" aria-hidden="true"><svg class="ico is-flip"><use href="#i-arrow"/></svg><svg class="ico"><use href="#i-arrow"/></svg></span>
+                    <input type="range" min="0" max="100" value="60" aria-label="Mover a divisão entre a imagem antiga e a de 2026">
+                </div>
+                <p class="lp-compare-note">Imagens reais do mesmo trecho do Tocantins. Arraste para comparar.</p>
+            </div>
+
+            <div class="lp-comps">
+                <figure class="reveal">
+                    <img src="{% static 'analysis/images/landing/composicao-natural.webp' %}" alt="Lavouras irrigadas e rio em cor natural" width="560" height="420" loading="lazy">
+                    <figcaption><b>Cor natural</b> como o olho vê</figcaption>
+                </figure>
+                <figure class="reveal reveal-delay-1">
+                    <img src="{% static 'analysis/images/landing/composicao-falsa.webp' %}" alt="A mesma área em falsa cor, vegetação em vermelho" width="560" height="420" loading="lazy">
+                    <figcaption><b>Falsa cor</b> vegetação em vermelho</figcaption>
+                </figure>
+                <figure class="reveal reveal-delay-2">
+                    <img src="{% static 'analysis/images/landing/composicao-agri.webp' %}" alt="A mesma área na composição agricultura" width="560" height="420" loading="lazy">
+                    <figcaption><b>Agricultura</b> lavoura × solo exposto</figcaption>
+                </figure>
+                <figure class="reveal reveal-delay-3">
+                    <img src="{% static 'analysis/images/landing/composicao-ndvi.webp' %}" alt="A mesma área em NDVI, do vermelho ao verde conforme o vigor" width="560" height="420" loading="lazy">
+                    <figcaption><b>NDVI</b> vigor da vegetação</figcaption>
+                </figure>
+            </div>
+            <p class="lp-comps-note reveal">Sentinel-2 (Copernicus), 22/08/2026 &middot; a mesma cena nas composições da plataforma</p>
+
             <div class="lp-timeline reveal" role="img" aria-label="Linha do tempo das imagens disponíveis, de 1984 até hoje">
                 <div class="lp-tl-axis">
                     <span style="--y:1984">1984</span><span style="--y:1995">1995</span><span style="--y:2008" class="is-mark">2008</span><span style="--y:2015">2015</span><span style="--y:2026">hoje</span>
@@ -370,11 +436,6 @@ no servidor, porque as rotas de dados exigem login.
 
             <div class="steps-grid lp-img-grid">
                 <div class="step-card reveal">
-                    <div class="step-top"><div class="icon-badge"><svg class="ico"><use href="#i-sparkle"/></svg></div></div>
-                    <h3>Composições</h3>
-                    <p>Cor natural, falsa cor, agricultura, SWIR e NDVI para ler vegetação, solo exposto e água.</p>
-                </div>
-                <div class="step-card reveal reveal-delay-1">
                     <div class="step-top"><div class="icon-badge"><svg class="ico"><use href="#i-satellite"/></svg></div></div>
                     <h3>Cenas antigas corrigidas</h3>
                     <p>As cenas CBERS-2B de 2007–2010 têm a posição corrigida pelo Landsat da mesma data, e “Melhorar imagem” dá mais contraste e nitidez.</p>
@@ -417,28 +478,24 @@ no servidor, porque as rotas de dados exigem login.
                     <div class="lp-split-bar">
                         <span>2D</span><span class="is-on">2D + 3D</span><span>3D</span>
                     </div>
+                    {% comment %}Cena real (CBERS-4A, jul/2026); o contorno é ilustrativo. No "3D" a mesma cena é inclinada por CSS.{% endcomment %}
                     <div class="lp-split-stage">
-                        <svg viewBox="0 0 260 300" preserveAspectRatio="xMidYMid slice" class="lp-split-2d">
-                            <rect width="260" height="300" fill="#4e6b3a"/>
-                            <path d="M0 0h120l-30 90H0z" fill="#5d7d42"/>
-                            <path d="M120 0h140v70l-90 40-80-20z" fill="#7a8f4c"/>
-                            <path d="M0 90h90l40 80-50 70H0z" fill="#3f5c33"/>
-                            <path d="M170 110l90-40v120l-70 20z" fill="#a39060"/>
-                            <path d="M80 240l50-70 60 40 70-20v110H60z" fill="#55733f"/>
-                            <path d="M40 -10 C 70 80, 140 110, 150 180 S 200 260, 180 320" fill="none" stroke="#3b8fc4" stroke-width="3"/>
-                            <path class="plot lp-plot-light" d="M85 85 L 185 70 L 215 140 L 185 205 L 100 215 L 65 150 Z"/>
-                        </svg>
-                        <svg viewBox="0 0 260 300" preserveAspectRatio="xMidYMid slice" class="lp-split-3d">
-                            <defs>
-                                <linearGradient id="lp-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe0e6"/><stop offset="1" stop-color="#eef1e6"/></linearGradient>
-                            </defs>
-                            <rect width="260" height="300" fill="url(#lp-sky)"/>
-                            <path d="M0 130 L 40 95 L 70 112 L 120 60 L 160 100 L 200 78 L 260 120 V300 H0z" fill="#6c8550"/>
-                            <path d="M0 170 L 50 140 L 100 158 L 150 120 L 210 150 L 260 140 V300 H0z" fill="#56703f"/>
-                            <path d="M0 220 L 60 195 L 130 210 L 190 185 L 260 200 V300 H0z" fill="#4a6536"/>
-                            <path d="M90 300 C 110 250, 150 240, 160 200" fill="none" stroke="#3b8fc4" stroke-width="2.5"/>
-                            <path class="plot lp-plot-light" d="M70 220 L 165 200 L 205 222 L 180 262 L 80 270 L 50 245 Z"/>
-                        </svg>
+                        <div class="lp-split-2d">
+                            <svg viewBox="700 420 800 980" preserveAspectRatio="xMidYMid slice">
+                                <image href="{% static 'analysis/images/landing/cena-cerrado-2026.webp' %}" width="1938" height="1400"/>
+                                <path class="lp-sc-imovel" d="M955 510 L1100 465 L1340 590 L1345 640 L1400 1000 L1418 1290 L1330 1400 L900 1400 L805 1300 L880 1195 L810 1140 Z"/>
+                            </svg>
+                            <span class="lp-split-label">2D</span>
+                        </div>
+                        <div class="lp-split-3d">
+                            <div class="lp-3d-ground">
+                                <svg viewBox="500 250 1200 1150" preserveAspectRatio="xMidYMid slice">
+                                    <image href="{% static 'analysis/images/landing/cena-cerrado-2026.webp' %}" width="1938" height="1400"/>
+                                    <path class="lp-sc-imovel" d="M955 510 L1100 465 L1340 590 L1345 640 L1400 1000 L1418 1290 L1330 1400 L900 1400 L805 1300 L880 1195 L810 1140 Z"/>
+                                </svg>
+                            </div>
+                            <span class="lp-split-label">3D</span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -661,6 +718,7 @@ no servidor, porque as rotas de dados exigem login.
     </footer>
 
     <script src="{% static 'analysis/js/landing_page.js' %}?v={{ static_version }}"></script>
+    <script src="{% static 'analysis/js/landing.js' %}?v={{ static_version }}"></script>
 </body>
 
 </html>

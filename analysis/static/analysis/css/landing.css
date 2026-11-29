@@ -12,15 +12,193 @@
   font-size: 14.5px;
 }
 
-/* ===== Hero: mock do resultado ===== */
-.lp-alert-ha {
-  display: block;
-  margin-top: 3px;
-  font-size: 12.5px;
+/* ===== Hero: cena de satélite real ===== */
+.lp-hero::before { display: none; }
+
+.lp-hero-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* A cena fica presa à direita, na altura do hero; a borda esquerda some no
+   verde do fundo (em telas largas ela não chega até a borda da janela). */
+.lp-hero-scene svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 2466 / 1503;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 26%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 26%);
+}
+
+.lp-hero-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, var(--green-950) 0%, rgba(18, 39, 26, 0.93) 30%, rgba(18, 39, 26, 0.62) 44%, rgba(18, 39, 26, 0.12) 60%, rgba(18, 39, 26, 0) 72%),
+    linear-gradient(180deg, rgba(18, 39, 26, 0.35) 0%, rgba(18, 39, 26, 0) 16%, rgba(18, 39, 26, 0) 78%, rgba(18, 39, 26, 0.55) 100%);
+}
+
+.lp-sc-imovel {
+  fill: rgba(219, 166, 63, 0.1);
+  stroke: #f2c14e;
+  stroke-width: 2.6;
+  stroke-dasharray: 10 6;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  animation: dashMove 22s linear infinite;
+}
+
+.lp-sc-rl {
+  fill: url(#lp-rl);
+  stroke: #8fe3a0;
+  stroke-width: 1.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.lp-sc-app {
+  fill: none;
+  stroke: rgba(72, 214, 200, 0.2);
+  stroke-width: 34;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lp-sc-app.is-in { stroke: rgba(72, 214, 200, 0.55); }
+
+.lp-sc-neighbor path {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.78);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.lp-sc-labels text {
+  font-family: var(--sans);
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  fill: #fff;
+  paint-order: stroke;
+  stroke: rgba(10, 22, 14, 0.72);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+
+.lp-sc-labels .is-gold { fill: #f8d887; }
+.lp-sc-labels .is-green { fill: #bff3c9; }
+.lp-sc-labels .is-teal { fill: #b0f3ea; }
+
+.lp-sc-chrome { fill: rgba(255, 255, 255, 0.94); }
+
+.lp-sc-chrome rect { stroke: rgba(0, 0, 0, 0.45); stroke-width: 1.5; }
+.lp-sc-chrome rect.is-dark { fill: #1d2a21; }
+
+.lp-sc-chrome text {
+  font-family: var(--sans);
+  font-size: 24px;
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: rgba(0, 0, 0, 0.5);
+  stroke-width: 5px;
+}
+
+.lp-hero-credit {
+  position: absolute;
+  right: 18px;
+  bottom: 54px;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* Texto do hero por cima da cena */
+.lp-hero h1,
+.lp-hero .hero-text { text-shadow: 0 2px 18px rgba(10, 22, 14, 0.55); }
+
+.lp-hero .hero-grid { padding-bottom: 26px; }
+
+.lp-hero-panel {
+  align-self: end;
+  justify-self: end;
+  width: min(100%, 330px);
+}
+
+.lp-hero .lp-check {
+  padding: 6px 10px;
+  margin-bottom: 5px;
+}
+
+.lp-hud {
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(251, 248, 240, 0.94);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.42);
+  color: var(--ink-900);
+}
+
+.lp-hud-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px dashed rgba(36, 31, 20, 0.18);
+}
+
+.lp-hud-title {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--green-900);
+}
+
+.lp-hud-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-500);
+}
+
+.lp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--ink-600);
 }
 
-.lp-checks { width: 262px; }
+.lp-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lp-legend i {
+  width: 16px;
+  height: 11px;
+  border-radius: 3px;
+  border: 2px solid;
+}
+
+.lp-legend i.is-gold { border-color: #d9a634; border-style: dashed; background: rgba(219, 166, 63, 0.16); }
+.lp-legend i.is-teal { border-color: #2fb3a6; background: rgba(72, 214, 200, 0.4); }
+.lp-legend i.is-green { border-color: #3f9d55; background: repeating-linear-gradient(45deg, rgba(63, 157, 85, 0.45) 0 2px, transparent 2px 4px); }
+.lp-legend i.is-white { border-color: #8a8070; border-style: dashed; }
 
 .lp-check {
   display: flex;
@@ -39,7 +217,8 @@
 .lp-check:last-child { margin-bottom: 0; }
 
 .lp-ok,
-.lp-warn {
+.lp-warn,
+.lp-info {
   flex-shrink: 0;
   padding: 3px 9px;
   border-radius: 999px;
@@ -49,6 +228,7 @@
 
 .lp-ok { background: var(--green-100); color: var(--green-800); }
 .lp-warn { background: var(--gold-100); color: #7a5514; }
+.lp-info { background: #dcf1ee; color: #17635b; }
 
 .lp-mock-note {
   margin: 8px 6px 0;
@@ -363,7 +543,189 @@
 .lp-tl-track i.is-gold { background: linear-gradient(90deg, var(--gold-500), var(--gold-400)); }
 .lp-tl-track i.is-terra { background: linear-gradient(90deg, #a5532a, #d9824f); }
 
-.lp-img-grid { margin-top: 28px; }
+.lp-img-grid {
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 28px;
+}
+
+/* ===== Imagens: antes e depois ===== */
+.lp-compare {
+  max-width: 940px;
+  margin-top: 40px;
+}
+
+.lp-compare-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.lp-compare-tabs button,
+.lp-compare-now {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 248, 240, 0.25);
+  background: transparent;
+  color: var(--cream-50);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.lp-compare-tabs button { cursor: pointer; transition: background .2s ease, border-color .2s ease; }
+.lp-compare-tabs button:hover { border-color: var(--gold-400); }
+
+.lp-compare-tabs button.is-on {
+  border-color: var(--gold-400);
+  background: var(--gold-400);
+  color: var(--green-950);
+}
+
+.lp-compare-tabs button small {
+  margin-left: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.lp-compare-vs { font-weight: 700; color: rgba(251, 248, 240, 0.45); }
+.lp-compare-now { border-color: transparent; background: rgba(251, 248, 240, 0.12); }
+
+.lp-compare-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.4);
+  background: var(--green-900);
+  user-select: none;
+}
+
+.lp-compare-stage img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lp-compare-before {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc(100% - var(--pos)) 0 0);
+}
+
+/* Linha da divisão */
+.lp-compare-stage::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--pos);
+  z-index: 2;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+.lp-compare-handle {
+  position: absolute;
+  top: 50%;
+  left: var(--pos);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--green-900);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.lp-compare-handle .ico { width: 15px; height: 15px; stroke-width: 2.4; }
+.lp-compare-handle .ico.is-flip { transform: scaleX(-1); }
+
+.lp-compare-stage:has(input:focus-visible) .lp-compare-handle { outline: 3px solid var(--gold-400); outline-offset: 2px; }
+
+.lp-compare-stage input {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+
+.lp-compare-tag {
+  position: absolute;
+  top: 14px;
+  z-index: 3;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: rgba(18, 39, 26, 0.8);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.lp-compare-tag.is-left { left: 14px; }
+.lp-compare-tag.is-right { right: 14px; }
+
+.lp-compare-note,
+.lp-comps-note {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: rgba(251, 248, 240, 0.55);
+}
+
+/* ===== Imagens: composições ===== */
+.lp-comps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-top: 36px;
+}
+
+.lp-comps figure {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(251, 248, 240, 0.12);
+  background: rgba(251, 248, 240, 0.05);
+}
+
+.lp-comps img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.lp-comps figcaption {
+  padding: 10px 12px 12px;
+  font-size: 12.5px;
+  color: rgba(251, 248, 240, 0.62);
+}
+
+.lp-comps figcaption b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 14px;
+  color: var(--cream-50);
+}
 
 /* ===== Listas de pontos ===== */
 .lp-points {
@@ -424,15 +786,55 @@
   background: var(--cream-200);
 }
 
+.lp-split-2d,
+.lp-split-3d {
+  position: relative;
+  overflow: hidden;
+}
+
 .lp-split-stage svg {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-.lp-plot-light {
-  fill: rgba(219, 166, 63, 0.16);
-  stroke: var(--gold-400);
+/* "3D": a mesma cena inclinada, com céu e névoa no horizonte */
+.lp-split-3d {
+  perspective: 380px;
+  perspective-origin: 50% 0%;
+  background: linear-gradient(180deg, #86aec3 0%, #bfd4dc 12%, #dfe5da 18%);
+}
+
+.lp-3d-ground {
+  position: absolute;
+  left: -80%;
+  right: -80%;
+  bottom: 0;
+  height: 190%;
+  transform-origin: 50% 100%;
+  transform: rotateX(66deg);
+}
+
+/* Névoa só no horizonte */
+.lp-split-3d::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(223, 229, 218, 0) 0%, rgba(223, 229, 218, 0.85) var(--horizon, 14%), rgba(223, 229, 218, 0) calc(var(--horizon, 14%) + 16%));
+}
+
+.lp-split-label {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 2;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(18, 39, 26, 0.78);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
 }
 
 /* ===== Relatório: mock ===== */
@@ -701,6 +1103,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lp-typing i { animation: none; opacity: .6; }
+  .lp-sc-imovel { animation: none; }
 }
 
 /* ===== Responsivo ===== */
@@ -711,6 +1114,34 @@
 @media (max-width: 980px) {
   .lp-base-groups { grid-template-columns: repeat(2, 1fr); }
   .lp-timeline { --name-w: 180px; }
+  .lp-comps { grid-template-columns: repeat(2, 1fr); }
+  .lp-img-grid { grid-template-columns: 1fr; }
+
+  /* Uma coluna: a cena fica embaixo, numa faixa entre o texto e o painel,
+     centrada no imóvel (≈ 69 % da largura da imagem). */
+  .lp-hero-scene {
+    top: auto;
+    height: 760px;
+  }
+
+  .lp-hero-scene svg {
+    right: auto;
+    left: 50%;
+    transform: translateX(-69%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 14%);
+  }
+
+  .lp-hero-scene::after {
+    background: linear-gradient(180deg, rgba(18, 39, 26, 0) 70%, rgba(18, 39, 26, 0.55) 100%);
+  }
+
+  .lp-hero-panel {
+    justify-self: stretch;
+    width: auto;
+    max-width: 420px;
+    margin: 300px auto 0;
+  }
 }
 
 @media (max-width: 640px) {
@@ -718,7 +1149,32 @@
   .brand-title { font-size: 17px; }
   .lp-nav .nav-actions .btn { padding: 9px 15px; font-size: 14px; }
 
-  .lp-checks { width: auto; }
+  /* Celular: cena de largura fixa (imóvel ≈ 260 px de largura), com o
+     imóvel logo acima do painel. */
+  .lp-hero-scene { top: 0; height: auto; }
+
+  .lp-hero-scene svg {
+    top: auto;
+    bottom: 200px;
+    width: 720px;
+    height: auto;
+    transform: translateX(-69%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 74%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 74%, transparent 100%);
+  }
+
+  .lp-hero-scene::after {
+    background: linear-gradient(180deg, rgba(18, 39, 26, 0) 75%, rgba(18, 39, 26, 0.7) 100%);
+  }
+
+  .lp-hero .hero-grid { padding-bottom: 46px; }
+  .lp-hero-panel { margin-top: 240px; }
+  .lp-hero-credit { right: 12px; left: 12px; bottom: 50px; font-size: 10.5px; text-align: right; }
+
+  .lp-compare-stage { aspect-ratio: 4 / 3; }
+  .lp-compare-tag { top: auto; bottom: 10px; font-size: 11px; }
+  .lp-compare-tag.is-left { left: 10px; }
+  .lp-compare-tag.is-right { right: 10px; }
 
   .lp-base-groups { grid-template-columns: 1fr; }
 
