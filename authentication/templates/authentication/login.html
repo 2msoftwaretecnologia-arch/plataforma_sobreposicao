@@ -7,14 +7,37 @@
 <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/loader.css' %}">
 {% endblock %}
 
+{% block nav_actions %}
+<span class="auth-nav-hint">Ainda não tem conta?</span>
+<a href="{% url 'authentication:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="btn btn-gold">Criar conta</a>
+{% endblock %}
+
+{% block grid_class %} has-pitch{% endblock %}
+
+{% block pitch %}
+<div class="auth-pitch">
+    <div class="hero-badge">
+        <svg class="ico"><use href="#i-pin"/></svg>
+        Imóveis rurais do Tocantins
+    </div>
+    <p class="auth-pitch-title">Bom te ver de novo. <em>O mapa está pronto.</em></p>
+    <p class="hero-text">Entre para voltar às suas análises, ao histórico e às imagens de satélite de 1984 até hoje.</p>
+    <div class="hero-footnote">
+        <div class="footnote-item"><svg class="ico"><use href="#i-layers"/></svg> 26 bases cruzadas</div>
+        <div class="footnote-item"><svg class="ico"><use href="#i-satellite"/></svg> Imagens de 1984 a hoje</div>
+        <div class="footnote-item"><svg class="ico"><use href="#i-doc"/></svg> Relatório, KML e SHP</div>
+    </div>
+</div>
+{% endblock %}
+
 {% block content %}
 <div class="auth-card">
     <p class="auth-eyebrow">Bem-vindo de volta</p>
     <h1 class="auth-title">Entrar na plataforma</h1>
-    <p class="auth-subtitle">Acesse sua conta para analisar propriedades rurais no Tocantins.</p>
+    <p class="auth-subtitle">Use o usuário e a senha da sua conta.</p>
 
     {% if form.non_field_errors %}
-    <div class="auth-alert">
+    <div class="auth-alert" role="alert">
         {% for error in form.non_field_errors %}{{ error }}{% endfor %}
     </div>
     {% endif %}
@@ -40,7 +63,7 @@
 
     <p class="auth-footer">
         Ainda não tem conta?
-        <a href="{% url 'authentication:register' %}{% if next %}?next={{ next }}{% endif %}">Cadastre-se</a>
+        <a href="{% url 'authentication:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Cadastre-se</a>
     </p>
 </div>
 

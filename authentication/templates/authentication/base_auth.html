@@ -2,45 +2,101 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 
+{% comment %}
+Entrar, cadastro e onboarding: continuação da apresentação pública
+(analysis/landing.html). Mesmo topo, com os links das seções da landing, o
+mesmo hero verde com a cena de satélite real (CBERS-4A) e o mesmo rodapé. O
+formulário fica sobre a cena, como o painel de resultado no hero da landing.
+
+Blocos: `pitch` (texto à esquerda, junto com `grid_class` = " has-pitch";
+sem eles o formulário fica centralizado),
+`nav_actions` (botões do topo) e `content` (o cartão do formulário).
+{% endcomment %}
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}TerraView Tocantins{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="{% static 'analysis/images/icon_page.svg' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/landing_page.css' %}">
-    <link rel="stylesheet" type="text/css" href="{% static 'authentication/css/auth.css' %}">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/landing_page.css' %}?v={{ static_version }}">
+    <link rel="stylesheet" type="text/css" href="{% static 'authentication/css/auth.css' %}?v={{ static_version }}">
     {% block head_extra %}{% endblock %}
 </head>
 
-<body class="contour-bg">
+<body class="auth-page">
 
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
         <defs>
             <symbol id="i-wheat" viewBox="0 0 24 24"><path d="M12 21V9"/><path d="M12 9c-2.8 0-4.5-1.8-4.5-4.5C10.2 4.5 12 6.2 12 9zM12 9c2.8 0 4.5-1.8 4.5-4.5C13.8 4.5 12 6.2 12 9zM12 14c-2.8 0-4.5-1.8-4.5-4.5 2.7 0 4.5 1.7 4.5 4.5zM12 14c2.8 0 4.5-1.8 4.5-4.5-2.7 0-4.5 1.7-4.5 4.5zM12 19c-2.8 0-4.5-1.8-4.5-4.5 2.7 0 4.5 1.7 4.5 4.5zM12 19c2.8 0 4.5-1.8 4.5-4.5-2.7 0-4.5 1.7-4.5 4.5z"/></symbol>
+            <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+            <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3.5 8.5 4.5L12 12.5 3.5 8z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/></symbol>
+            <symbol id="i-satellite" viewBox="0 0 24 24"><path d="m10 7 7 7M13 4l3.5-2L21 6.5 19 10zM4 13l-2 3.5L6.5 21l3.5-2z"/><path d="M13.5 13.5a4 4 0 0 1-5-5"/></symbol>
+            <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5z"/><path d="M14 3v4.5h4.5M9 12.5h6M9 16h6"/></symbol>
+            <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.2 12.4 2.5 2.5 5-5.4"/></symbol>
+            <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19.5 12h-15M10 6.5 4.5 12l5.5 5.5"/></symbol>
         </defs>
     </svg>
 
     <div class="topbar">
         <div class="container">
-            <nav class="nav">
-                <a href="{% url 'upload_zip_car' %}" class="brand">
-                    <div class="brand-mark">
-                        <svg class="ico"><use href="#i-wheat"/></svg>
-                    </div>
+            <nav class="nav auth-nav" aria-label="Principal">
+                <a href="{% url 'landing' %}" class="brand">
+                    <div class="brand-mark"><svg class="ico"><use href="#i-wheat"/></svg></div>
                     <div>
                         <div class="brand-title">TerraView Tocantins</div>
                         <div class="brand-subtitle">Geoanálise rural inteligente</div>
                     </div>
                 </a>
+                <div class="nav-links">
+                    <a href="{% url 'landing' %}#funcionalidades">Funcionalidades</a>
+                    <a href="{% url 'landing' %}#bases">Bases</a>
+                    <a href="{% url 'landing' %}#imagens">Imagens</a>
+                    <a href="{% url 'landing' %}#relatorio">Relatório</a>
+                    <a href="{% url 'landing' %}#assistente">Assistente</a>
+                </div>
+                <div class="nav-actions">
+                    {% block nav_actions %}
+                    {% if user.is_authenticated %}
+                    <a href="{% url 'upload_zip_car' %}" class="btn btn-gold">Abrir a plataforma</a>
+                    {% else %}
+                    <a href="{% url 'authentication:login' %}" class="btn btn-outline-green">Entrar</a>
+                    <a href="{% url 'authentication:register' %}" class="btn btn-gold">Criar conta</a>
+                    {% endif %}
+                    {% endblock %}
+                </div>
             </nav>
         </div>
     </div>
 
-    <main class="auth-shell">
-        {% block content %}{% endblock %}
+    <main class="hero auth-hero">
+        {# Mesma cena do hero da landing (imagem real, sem os polígonos). #}
+        <div class="auth-scene" aria-hidden="true">
+            <img src="{% static 'analysis/images/landing/cena-fazenda-irrigada.webp' %}" alt="" fetchpriority="high">
+        </div>
+
+        <div class="container">
+            <div class="auth-grid{% block grid_class %} is-single{% endblock %}">
+                {% block pitch %}{% endblock %}
+                <div class="auth-panel">
+                    {% block content %}{% endblock %}
+                </div>
+            </div>
+        </div>
+
+        <p class="auth-credit">Imagem real CBERS-4A · 2 m · INPE · ago/2026</p>
     </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            TerraView Tocantins &copy; {% now "Y" %} &mdash; Análise geoambiental e fundiária para imóveis rurais no Tocantins.
+            <a href="{% url 'landing' %}" class="auth-footer-link">Conheça a plataforma</a>
+            &middot;
+            <a href="{% url 'termos_de_uso' %}" class="auth-footer-link">Termos de uso</a>
+        </div>
+    </footer>
 
 </body>
 </html>

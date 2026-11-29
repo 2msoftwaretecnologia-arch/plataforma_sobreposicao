@@ -2,6 +2,14 @@
 
 {% block title %}Sobre você | TerraView Tocantins{% endblock %}
 
+{# Já entrou: no topo, só a saída (o onboarding é obrigatório para seguir). #}
+{% block nav_actions %}
+<form method="post" action="{% url 'authentication:logout' %}" class="nav-logout-form">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-green">Sair</button>
+</form>
+{% endblock %}
+
 {% block content %}
 <div class="auth-card auth-card-wide">
     <p class="auth-eyebrow">Só mais um passo</p>

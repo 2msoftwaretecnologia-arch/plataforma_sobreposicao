@@ -2,14 +2,37 @@
 
 {% block title %}Criar conta | TerraView Tocantins{% endblock %}
 
+{% block nav_actions %}
+<span class="auth-nav-hint">Já tem conta?</span>
+<a href="{% url 'authentication:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="btn btn-outline-green">Entrar</a>
+{% endblock %}
+
+{% block grid_class %} has-pitch{% endblock %}
+
+{% block pitch %}
+<div class="auth-pitch">
+    <div class="hero-badge">
+        <svg class="ico"><use href="#i-pin"/></svg>
+        Imóveis rurais do Tocantins
+    </div>
+    <p class="auth-pitch-title">Comece a analisar <em>em menos de um minuto</em>.</p>
+    <ul class="auth-benefits">
+        <li><svg class="ico"><use href="#i-check"/></svg> Cruze o imóvel com 26 bases ambientais e fundiárias</li>
+        <li><svg class="ico"><use href="#i-check"/></svg> Veja cada sobreposição no mapa 2D e 3D</li>
+        <li><svg class="ico"><use href="#i-check"/></svg> Compare imagens de satélite de 1984 até hoje</li>
+        <li><svg class="ico"><use href="#i-check"/></svg> Baixe o relatório, o KML e o SHP</li>
+    </ul>
+</div>
+{% endblock %}
+
 {% block content %}
 <div class="auth-card">
     <p class="auth-eyebrow">Primeiro acesso</p>
     <h1 class="auth-title">Criar minha conta</h1>
-    <p class="auth-subtitle">Leva menos de um minuto. Depois vamos te fazer duas perguntas rápidas para personalizar sua experiência.</p>
+    <p class="auth-subtitle">Depois vamos te fazer duas perguntas rápidas para personalizar sua experiência.</p>
 
     {% if form.non_field_errors %}
-    <div class="auth-alert">
+    <div class="auth-alert" role="alert">
         {% for error in form.non_field_errors %}{{ error }}{% endfor %}
     </div>
     {% endif %}
@@ -27,7 +50,7 @@
         <div class="form-group">
             <label for="{{ form.password1.id_for_label }}">Senha</label>
             {{ form.password1 }}
-            {% if form.password1.help_text %}<p class="field-hint">{{ form.password1.help_text }}</p>{% endif %}
+            {% if form.password1.help_text %}<div class="field-hint">{{ form.password1.help_text }}</div>{% endif %}
             {% for error in form.password1.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
         </div>
 
@@ -42,7 +65,7 @@
 
     <p class="auth-footer">
         Já tem conta?
-        <a href="{% url 'authentication:login' %}{% if next %}?next={{ next }}{% endif %}">Entrar</a>
+        <a href="{% url 'authentication:login' %}{% if next %}?next={{ next|urlencode }}{% endif %}">Entrar</a>
     </p>
 </div>
 {% endblock %}
