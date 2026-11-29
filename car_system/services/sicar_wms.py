@@ -19,7 +19,9 @@ from PIL import Image
 
 from car_system.services import sicar_wfs
 
-TILE_SIZE = 256
+# Tiles de 512 px (no Leaflet: tileSize 512 + zoomOffset -1): um quarto dos
+# pedidos ao WMS do SICAR, que leva ~0,6 s por imagem de qualquer tamanho.
+TILE_SIZE = 512
 CACHE_SECONDS = 24 * 3600
 # Cor do contorno (a mesma "outros" da legenda do CAR) e opacidades.
 LINE_RGB = (74, 163, 223)
@@ -91,15 +93,17 @@ def _fetch_png(session, uf, bbox):
 
 def recolor(png_bytes):
     """Cinza do WMS -> véu leve; contorno escuro -> cor da camada."""
-    rgba = np.asarray(Image.open(io.BytesIO(png_bytes)).convert("RGBA"), dtype=np.float32)
-    lum = rgba[..., :3].mean(axis=2)
-    alpha = rgba[..., 3]
-    # 0 no cinza do preenchimento (~170), 1 no preto do contorno.
-    line = np.clip((150 - lum) / 150, 0, 1)
-    out = np.zeros(rgba.shape, dtype=np.uint8)
-    out[..., 0], out[..., 1], out[..., 2] = LINE_RGB
-    out[..., 3] = np.where(alpha > 0, np.maximum(line * 255, FILL_ALPHA), 0).astype(np.uint8)
-    return Image.fromarray(out, "RGBA")
+    src = Image.open(io.BytesIO(png_bytes)).convert("RGBA")
+    # Luminância e alfa pelo PIL (em C) e conta em inteiros: ~4x mais rápido
+    # que em float por pixel, o que pesa nos tiles de 512 px.
+    lum = np.asarray(src.convert("L"), dtype=np.int32)  # (150 - lum) * 255 estoura int16
+    alpha = np.asarray(src.getchannel("A"))
+    # 0 no cinza do preenchimento (~170), 255 no preto do contorno.
+    line = np.clip((150 - lum) * 255 // 150, 0, 255)
+    out_alpha = np.where(alpha > 0, np.maximum(line, FILL_ALPHA), 0).astype(np.uint8)
+    out = Image.new("RGBA", src.size, (*LINE_RGB, 0))
+    out.putalpha(Image.fromarray(out_alpha, "L"))
+    return out
 
 
 def car_wms_tile(z, x, y):
@@ -108,7 +112,7 @@ def car_wms_tile(z, x, y):
     ufs = ufs_for_tile(z, x, y)
     if not ufs:
         return None
-    key = f"car-wms:{','.join(ufs)}:{z}:{x}:{y}"
+    key = f"car-wms:{TILE_SIZE}:{','.join(ufs)}:{z}:{x}:{y}"
     cached = cache.get(key)
     if cached is not None:
         return cached or None
@@ -136,7 +140,9 @@ def car_wms_tile(z, x, y):
         content = b""  # nada desenhado: guarda vazio para não pedir de novo
     else:
         buf = io.BytesIO()
-        tile.save(buf, "PNG", optimize=True)
+        # Compressão leve: ~2 ms contra ~50 ms do `optimize`, por um PNG
+        # um pouco maior (o tile vai para o cache e para o navegador uma vez).
+        tile.save(buf, "PNG", compress_level=1)
         content = buf.getvalue()
     if complete:
         # Tile com alguma UF faltando não vai para o cache: tenta de novo depois.

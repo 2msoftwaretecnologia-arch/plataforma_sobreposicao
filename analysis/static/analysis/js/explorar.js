@@ -945,7 +945,11 @@
                 wmsPane.style.zIndex = 379;
                 wmsPane.style.pointerEvents = 'none';
             }
-            if (!carWmsLayer) carWmsLayer = L.tileLayer(cfg.carWmsUrl, { pane: 'carWms', minZoom: carMinZoom, maxZoom: 22 });
+            if (!carWmsLayer) carWmsLayer = L.tileLayer(cfg.carWmsUrl, {
+                // 512 px: um quarto dos pedidos ao SICAR (cada imagem leva ~0,6 s lá).
+                pane: 'carWms', minZoom: carMinZoom, maxZoom: 22, tileSize: 512, zoomOffset: -1,
+                updateWhenZooming: false, keepBuffer: 4
+            });
             carWmsLayer.addTo(map);
         }
         if (carLayer) {
