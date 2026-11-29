@@ -1,4 +1,5 @@
 from django.contrib.gis.geos import GEOSGeometry
+from kernel.service.utm import area_m2 as utm_area_m2
 
 
 class GeometryProcessingService:
@@ -7,7 +8,7 @@ class GeometryProcessingService:
 
     1) Converting WKT → GEOSGeometry (SRID 4674)
     2) Fixing incorrect SRID values
-    3) Calculating area in m² and ha using UTM Zone 22S (EPSG:31982)
+    3) Calculating area in m² and ha in the polygon's own UTM zone
     """
 
     def __init__(self, model):
@@ -90,12 +91,12 @@ class GeometryProcessingService:
         return count
 
     # ============================================================
-    # 3) CALCULATE AREAS IN UTM ZONE 22S (EPSG:31982)
+    # 3) CALCULATE AREAS IN THE POLYGON'S OWN UTM ZONE (kernel/service/utm.py)
     # ============================================================
     def calculate_fixed_areas(self, batch_size=500):
         """
         Calculates fixed areas in m² and hectares using
-        UTM Zone 22S projection (EPSG:31982).
+        the SIRGAS 2000 UTM zone of each polygon (kernel/service/utm.py).
         """
         queryset = self.model.objects.exclude(usable_geometry__isnull=True)
 
@@ -103,10 +104,10 @@ class GeometryProcessingService:
         pending = []
         for obj in queryset.iterator(chunk_size=batch_size):
             try:
-                geom_utm = obj.usable_geometry.transform(31982, clone=True)
+                area = utm_area_m2(obj.usable_geometry)
 
-                obj.area_m2 = geom_utm.area
-                obj.area_ha = geom_utm.area / 10000
+                obj.area_m2 = area
+                obj.area_ha = area / 10000
                 pending.append(obj)
                 count += 1
             except Exception:
@@ -144,7 +145,7 @@ class GeometryProcessingService:
         Processa um único objeto:
         - Converte WKT (field `geometry`) para GEOSGeometry com SRID 4674
         - Corrige SRID se necessário
-        - Calcula área fixa (m² e ha) em UTM 22S (EPSG:31982)
+        - Calcula área fixa (m² e ha) no fuso UTM do próprio polígono
         """
         try:
             if not getattr(obj, "geometry", None):
@@ -156,8 +157,7 @@ class GeometryProcessingService:
 
             geom.srid = 4674
 
-            geom_utm = geom.transform(31982, clone=True)
-            area_m2 = geom_utm.area
+            area_m2 = utm_area_m2(geom)
             area_ha = area_m2 / 10000
 
             obj.usable_geometry = geom

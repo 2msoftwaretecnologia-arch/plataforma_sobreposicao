@@ -27,11 +27,11 @@ from django.conf import settings
 from django.contrib.gis.geos import GEOSGeometry, Polygon
 
 from car_system.models import SicarRecord
+from kernel.service.utm import area_m2 as utm_area_m2
 
 logger = logging.getLogger(__name__)
 
 SRID = 4674
-UTM_SRID = 31982
 SOURCE = "SICAR WFS"
 PAGE_SIZE = 5000
 # Acima disso (área do tamanho de vários municípios) a UF não é baixada
@@ -106,10 +106,15 @@ def uf_extent(uf):
     return geom.extent if geom is not None else None
 
 
+def focus_ufs():
+    """Região de atuação (MATOPIBA), destacada no mapa."""
+    return list(getattr(settings, "SICAR_FOCUS_UFS", []) or [])
+
+
 def focus_bounds():
-    """[[sul, oeste], [norte, leste]] das UFs configuradas (a região de
-    atuação), no formato do `fitBounds` do Leaflet; None se não houver."""
-    extents = [e for e in map(uf_extent, configured_ufs()) if e]
+    """[[sul, oeste], [norte, leste]] da região de atuação, no formato do
+    `fitBounds` do Leaflet; None se não houver."""
+    extents = [e for e in map(uf_extent, focus_ufs()) if e]
     if not extents:
         return None
     return [[min(e[1] for e in extents), min(e[0] for e in extents)],
@@ -228,7 +233,7 @@ def build_record(feature):
         if not geom.valid:
             geom = geom.buffer(0)
         geom.srid = SRID
-        area_m2 = geom.transform(UTM_SRID, clone=True).area
+        area_m2 = utm_area_m2(geom)
     except Exception:
         return None
     return SicarRecord(

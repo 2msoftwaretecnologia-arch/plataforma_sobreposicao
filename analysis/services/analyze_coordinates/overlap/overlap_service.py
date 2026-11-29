@@ -2,8 +2,8 @@ from django.contrib.gis.geos import GEOSGeometry
 from django.contrib.gis.db.models.functions import Intersection
 from django.db.models import F
 from car_system.models import SicarRecord
+from kernel.service.utm import area_m2, utm_srid_for
 
-UTM_SRID = 31982  # SIRGAS 2000 / UTM 22S
 MIN_INTER_AREA_HA = 0.001  # Descartar intersecções muito pequenas
 SICAR_FULL_OVERLAP_THRESHOLD = 98  # Descartar quando cobre ≥98% do polígono do SICAR
 
@@ -26,6 +26,8 @@ class OverlapService:
 
         if self.target_geom is None:
             raise ValueError("The provided geometry is invalid.")
+        # Sobreposições medidas no fuso UTM do imóvel analisado (ver kernel/service/utm.py).
+        self.utm_srid = getattr(target, "utm_srid", None) or utm_srid_for(self.target_geom)
 
     # -----------------------------------------------------------
     # Query helpers
@@ -50,7 +52,7 @@ class OverlapService:
         if geom is None:
             return None
         try:
-            return geom.transform(UTM_SRID, clone=True).area
+            return area_m2(geom, self.utm_srid)
         except Exception:
             return None
 
@@ -109,8 +111,7 @@ class OverlapService:
         """
         if self._is_target_itself(obj):
             return None
-        inter_utm = inter.transform(UTM_SRID, clone=True)
-        inter_area_m2 = inter_utm.area
+        inter_area_m2 = area_m2(inter, self.utm_srid)
         inter_area_ha = inter_area_m2 / 10000
 
         layer_area_m2 = self._get_layer_area_m2(obj, fallback_geom=fallback_geom)
@@ -185,7 +186,7 @@ class OverlapService:
             if inter.empty:
                 continue
             try:
-                _ = inter.transform(UTM_SRID, clone=True)
+                _ = inter.transform(self.utm_srid, clone=True)
             except Exception:
                 continue
             row = self._build_result_row(obj, inter, layer_model, fallback_geom=geom)

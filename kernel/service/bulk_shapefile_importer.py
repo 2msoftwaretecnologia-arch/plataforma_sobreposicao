@@ -8,10 +8,10 @@ from django.db import connection, transaction
 
 from control_panel.layer_updates import record_layer_update
 from control_panel.utils import get_file_management
+from kernel.service.utm import area_m2
 from kernel.utils import model_count_cache_key, reset_db
 
 SRID = 4674
-UTM_SRID = 31982
 
 # Contorno do Tocantins (IBGE, SIRGAS 2000) — a plataforma só analisa imóveis do estado.
 TOCANTINS_GEOJSON = Path(__file__).resolve().parents[2] / 'analysis' / 'static' / 'analysis' / 'data' / 'tocantins.geojson'
@@ -76,10 +76,10 @@ class BulkShapefileImporter:
                 geom = geom.buffer(0)
             geom.srid = SRID
 
-            geom_utm = geom.transform(UTM_SRID, clone=True)
+            area = area_m2(geom)  # no fuso UTM do próprio polígono
             instance.usable_geometry = geom
-            instance.area_m2 = geom_utm.area
-            instance.area_ha = geom_utm.area / 10000
+            instance.area_m2 = area
+            instance.area_ha = area / 10000
         except Exception:
             pass
 

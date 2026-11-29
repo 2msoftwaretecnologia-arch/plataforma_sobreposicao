@@ -1197,7 +1197,8 @@
                 chip.style.setProperty('--c', s.color);
             });
             if (cfg.carWmsUrl && (cfg.carWmsUfs || []).length) {
-                var wmsChip = el('span', 'ex-car-chip', carLegend, cfg.carWmsUfs.join(', ') + ' (sem status)');
+                var wmsChip = el('span', 'ex-car-chip', carLegend,
+                    (cfg.carWmsUfs.length > 4 ? 'Outros estados' : cfg.carWmsUfs.join(', ')) + ' (sem status)');
                 wmsChip.style.setProperty('--c', '#4aa3df');
                 wmsChip.title = 'Imóveis vindos direto do SICAR; a cor por status é só do Tocantins.';
             }

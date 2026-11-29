@@ -416,7 +416,7 @@ def _bases_3d_config(request):
         'ufsUrl': static('analysis/data/brasil_ufs.geojson'),
         'ufsDetailUrl': static('analysis/data/brasil_ufs_detalhe.geojson'),
         # Região de atuação (MATOPIBA): estados em destaque e enquadramento inicial.
-        'focusUfs': sicar_wfs.configured_ufs(),
+        'focusUfs': sicar_wfs.focus_ufs(),
         'focusBounds': sicar_wfs.focus_bounds(),
         # `{job}` é trocado pelo id da análise gerado no navegador.
         'progressUrl': reverse('analysis_progress', args=('JOB',)).replace('JOB', '{job}'),
@@ -794,7 +794,7 @@ class UploadZipCarView(View):
             aviso = (f'O ponto {coords} fica em {municipio}/TO, mas não cai em nenhum imóvel do SICAR. '
                      'Para analisar a área, informe os vértices. O mapa abaixo mostra o local com as imagens de satélite.')
         else:
-            aviso = (f'O ponto {coords} fica fora do Tocantins: não há imóveis nem bases da análise para ele. '
+            aviso = (f'O ponto {coords} não cai em nenhum imóvel do SICAR (fora do Tocantins só o CAR é consultado). '
                      'O mapa abaixo mostra o local com as imagens de satélite.')
 
         request.session['last_analysis'] = {

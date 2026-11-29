@@ -24,6 +24,7 @@ WFS_SETTINGS = dict(
     SICAR_WFS_ENABLED=True,
     SICAR_WFS_URL="https://wfs.test/wfs",
     SICAR_WFS_UFS=["TO", "MA", "PI", "BA"],
+    SICAR_FOCUS_UFS=["TO", "MA", "PI", "BA"],
     SICAR_WFS_TIMEOUT=5,
 )
 
@@ -60,7 +61,7 @@ class SicarWfsTests(SimpleTestCase):
         self.assertGreater(north, -1.5)  # norte do MA
         self.assertGreater(east, -38)  # leste da BA
 
-    @override_settings(SICAR_WFS_UFS=[])
+    @override_settings(SICAR_FOCUS_UFS=[])
     def test_focus_bounds_sem_ufs(self):
         self.assertIsNone(sicar_wfs.focus_bounds())
 

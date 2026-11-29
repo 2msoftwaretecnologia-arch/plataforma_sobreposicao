@@ -102,7 +102,7 @@
                 t.statusLabel ? 'CAR ' + t.statusLabel : ''].filter(Boolean).join(' · ')];
         }
         if (t.status === 'not_found') {
-            return ['warn', 'Este CAR não está na base do SICAR do Tocantins: a análise pode sair sem resultado. Confira o número.'];
+            return ['warn', 'Este CAR não foi encontrado no SICAR: a análise pode sair sem resultado. Confira o número.'];
         }
         return ['', ''];
     }
@@ -113,7 +113,7 @@
             return ['ok', 'Área lida do shapefile: ' + fmtHa(t.area_ha) + (t.layer ? ' (' + t.layer + ')' : '')];
         }
         if (t.status === 'outside') {
-            return ['warn', 'A área fica fora do Tocantins: as bases da análise cobrem só o estado.'];
+            return ['warn', 'A área fica fora do Tocantins: lá a análise traz o CAR (SICAR) e as demais bases cobrem só o Tocantins.'];
         }
         if (t.status === 'no_prj') {
             return ['warn', 'O ZIP não tem o arquivo .prj, então a área não aparece no mapa. A análise ainda pode ser feita.'];
@@ -127,7 +127,7 @@
             return ['ok', 'Área lida do KML: ' + fmtHa(t.area_ha) + (t.polygons > 1 ? ' (' + t.polygons + ' polígonos)' : '')];
         }
         if (t.status === 'outside') {
-            return ['warn', 'A área fica fora do Tocantins: as bases da análise cobrem só o estado.'];
+            return ['warn', 'A área fica fora do Tocantins: lá a análise traz o CAR (SICAR) e as demais bases cobrem só o Tocantins.'];
         }
         if (t.status === 'no_polygon') {
             return ['warn', 'O arquivo não tem nenhum polígono: a análise precisa da área desenhada, não só de pontos ou linhas.'];
@@ -148,7 +148,7 @@
             return ['warn', 'O ponto não cai em nenhum imóvel do SICAR. Confira a coordenada ou informe os vértices da área.'];
         }
         if (t.status === 'outside') {
-            return ['warn', 'A área fica fora do Tocantins: confira as coordenadas. As bases da análise cobrem só o estado.'];
+            return ['warn', 'A área fica fora do Tocantins: lá a análise traz o CAR (SICAR) e as demais bases cobrem só o Tocantins. Confira as coordenadas.'];
         }
         return ['warn', t.message || 'Não deu para ler as coordenadas.'];
     }
