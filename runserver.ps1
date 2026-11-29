@@ -1,5 +1,5 @@
 param(
-    [string]$Address = '127.0.0.1:8000',
+    [string]$Address = '127.0.0.1:8010',
     [string]$SshTarget = 'root@82.25.66.238',
     [string]$DbContainer = 'plataforma_sobreposicao-postgis-1'
 )

@@ -245,6 +245,7 @@ CSRF_TRUSTED_ORIGINS = [
     f"http://localhost:{OVERLAY_HTTP_PORT}",
     "http://82.25.66.238:8000",
     "http://localhost:8000",
+    "http://localhost:8010",
     "http://82.25.66.238",
 ]
 if MCP_PUBLIC_BASE_URL:
@@ -291,10 +292,10 @@ CELERY_TIMEZONE = TIME_ZONE
 # servidor de recursos. Passo a passo em mcp_connector/README.md.
 MCP_SERVER_HOST = config('MCP_SERVER_HOST', default='127.0.0.1')
 MCP_SERVER_PORT = config('MCP_SERVER_PORT', default=8002, cast=int)
-# Sem endereço público (desenvolvimento), o runserver (8000) e o servidor MCP
+# Sem endereço público (desenvolvimento), o runserver (8010) e o servidor MCP
 # ficam em portas diferentes e os metadados apontam para cada um direto.
 if not MCP_PUBLIC_BASE_URL:
-    MCP_PUBLIC_BASE_URL = 'http://localhost:8000'
+    MCP_PUBLIC_BASE_URL = 'http://localhost:8010'
     _mcp_default_resource = f'http://localhost:{MCP_SERVER_PORT}/mcp'
 else:
     _mcp_default_resource = f'{MCP_PUBLIC_BASE_URL}/mcp'

@@ -179,7 +179,7 @@ Com o túnel do banco aberto (ver README principal), em dois terminais:
 ```
 
 Sem `MCP_PUBLIC_BASE_URL`, os metadados apontam para
-`http://localhost:8000` (OAuth) e `http://localhost:8002/mcp` (MCP), e com
+`http://localhost:8010` (OAuth) e `http://localhost:8002/mcp` (MCP), e com
 `DEBUG=True` o OAuth aceita callbacks em `localhost` (Claude Code e MCP
 Inspector).
 
@@ -195,7 +195,7 @@ http://localhost:8002/mcp` e, no Claude Code, `/mcp` → **Authenticate**.
 
 Para testar com o claude.ai sem publicar, exponha a máquina por um túnel HTTPS
 (`cloudflared`, `ngrok`) que mande `/mcp` e `/.well-known/oauth-protected-resource*`
-para a 8002 e o resto para a 8000, e defina `MCP_PUBLIC_BASE_URL` com a URL
+para a 8002 e o resto para a 8010, e defina `MCP_PUBLIC_BASE_URL` com a URL
 do túnel.
 
 Testes: `.venv\Scripts\python.exe manage.py test mcp_connector` (sem banco).
