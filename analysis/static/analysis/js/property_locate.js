@@ -303,7 +303,7 @@
         // { error } quando parece coordenada mas não fecha, ou null.
         var HEMI_RE = /(^|[^A-Za-zÀ-ÿ])([NSEWOL])(?![A-Za-zÀ-ÿ])/gi;
 
-        function insideTocantins(p) {
+        function pointNearTocantins(p) {
             return p[0] >= TO_BOUNDS[0][0] - 0.3 && p[0] <= TO_BOUNDS[1][0] + 0.3
                 && p[1] >= TO_BOUNDS[0][1] - 0.3 && p[1] <= TO_BOUNDS[1][1] + 0.3;
         }
@@ -325,7 +325,7 @@
             var zone = utmZoneIn(text);
             if (zone) return { point: utmToLonLat(en[0], en[1], zone), format: 'utm', zone: zone };
             var hits = [22, 23].map(function (z) { return { zone: z, point: utmToLonLat(en[0], en[1], z) }; })
-                .filter(function (c) { return insideTocantins(c.point); });
+                .filter(function (c) { return pointNearTocantins(c.point); });
             if (hits.length !== 1) return { error: 'Não consegui deduzir o fuso UTM. Escreva-o junto, ex.: 22L 785123 8876543.' };
             return { point: hits[0].point, format: 'utm', zone: hits[0].zone };
         }
