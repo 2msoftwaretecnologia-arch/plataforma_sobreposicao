@@ -62,8 +62,12 @@ class SicarWfsTests(SimpleTestCase):
         self.assertGreater(east, -38)  # leste da BA
 
     @override_settings(SICAR_FOCUS_UFS=[])
-    def test_focus_bounds_sem_ufs(self):
-        self.assertIsNone(sicar_wfs.focus_bounds())
+    def test_focus_bounds_sem_regiao_e_o_brasil_todo(self):
+        (south, west), (north, east) = sicar_wfs.focus_bounds()
+        self.assertLess(south, -33)  # Chuí (RS)
+        self.assertLess(west, -73)  # Acre
+        self.assertGreater(north, 5)  # Roraima
+        self.assertGreater(east, -35)  # litoral do Nordeste
 
     def test_uf_extent(self):
         xmin, ymin, xmax, ymax = sicar_wfs.uf_extent("TO")

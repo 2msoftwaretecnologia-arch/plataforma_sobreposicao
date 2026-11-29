@@ -415,7 +415,8 @@ def _bases_3d_config(request):
         # Divisas dos estados (malha do IBGE), desenhadas no mapa.
         'ufsUrl': static('analysis/data/brasil_ufs.geojson'),
         'ufsDetailUrl': static('analysis/data/brasil_ufs_detalhe.geojson'),
-        # Região de atuação (MATOPIBA): estados em destaque e enquadramento inicial.
+        # Região de atuação opcional (SICAR_FOCUS_UFS): estados em destaque e
+        # enquadramento inicial; sem ela, Brasil todo.
         'focusUfs': sicar_wfs.focus_ufs(),
         'focusBounds': sicar_wfs.focus_bounds(),
         # `{job}` é trocado pelo id da análise gerado no navegador.

@@ -219,7 +219,7 @@
         imagery: imagery,
         defaultBase: 'Satélite (Google)',
         view: load(VIEW_STORE),
-        // Primeira visita: enquadra a região de atuação (MATOPIBA).
+        // Primeira visita: enquadra a região de atuação, ou o Brasil todo.
         bounds: cfg.focusBounds || undefined
     });
     if (!api) return;
@@ -894,14 +894,18 @@
     // Malha leve (com as siglas) na visão geral; a detalhada, mais fiel na
     // divisa, só é baixada quando o mapa chega a este zoom.
     var UFS_DETAIL_ZOOM = 9;
-    // Estados da região de atuação (MATOPIBA) em destaque; os outros, discretos.
+    // Com uma região de atuação configurada (SICAR_FOCUS_UFS), os estados dela
+    // ficam em destaque e os outros discretos; sem ela (o padrão, Brasil todo),
+    // todos iguais.
     var FOCUS_UFS = cfg.focusUfs || [];
     function isFocus(f) { return FOCUS_UFS.indexOf(f.properties.sigla) >= 0; }
-    function ufStyle(f) {
-        return isFocus(f)
-            ? { color: '#ffffff', weight: 2.6, opacity: 1, fill: false }
-            : { color: '#ffffff', weight: 1, opacity: 0.45, fill: false, dashArray: '6 6' };
-    }
+    function ufRole(f) { return !FOCUS_UFS.length ? '' : isFocus(f) ? 'focus' : 'muted'; }
+    var UF_STYLES = {
+        '': { color: '#ffffff', weight: 1.8, opacity: 0.9, fill: false, dashArray: '8 5' },
+        focus: { color: '#ffffff', weight: 2.6, opacity: 1, fill: false },
+        muted: { color: '#ffffff', weight: 1, opacity: 0.45, fill: false, dashArray: '6 6' }
+    };
+    function ufStyle(f) { return UF_STYLES[ufRole(f)]; }
 
     // Véu escuro fora da região: um retângulo do mundo com os estados em foco
     // como buracos.
@@ -944,7 +948,7 @@
                     onEachFeature: labels ? function (f, layer) {
                         layer.bindTooltip(f.properties.sigla, {
                             permanent: true, direction: 'center', pane: 'ufs',
-                            className: 'ex-uf-label' + (isFocus(f) ? ' is-focus' : '')
+                            className: 'ex-uf-label' + (ufRole(f) ? ' is-' + ufRole(f) : '')
                         });
                     } : null
                 });

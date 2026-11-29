@@ -490,7 +490,7 @@ html, body.ex-page {
 }
 
 /* Sigla de cada estado no centro do contorno (camada "Divisas dos estados");
-   os da região de atuação (MATOPIBA) maiores. */
+   com região de atuação configurada, os dela maiores. */
 #map-imoveis .leaflet-tooltip.ex-uf-label {
   background: transparent;
   border: 0;
@@ -503,8 +503,8 @@ html, body.ex-page {
   text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.6);
 }
 
-/* Fora da região de atuação: sigla menor e apagada. */
-#map-imoveis .leaflet-tooltip.ex-uf-label:not(.is-focus) {
+/* Com região de atuação (SICAR_FOCUS_UFS): fora dela, sigla menor e apagada. */
+#map-imoveis .leaflet-tooltip.ex-uf-label.is-muted {
   font-size: 11px;
   font-weight: 600;
   opacity: 0.55 !important;

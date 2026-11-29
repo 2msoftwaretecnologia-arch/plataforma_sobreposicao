@@ -107,14 +107,14 @@ def uf_extent(uf):
 
 
 def focus_ufs():
-    """Região de atuação (MATOPIBA), destacada no mapa."""
+    """Região de atuação destacada no mapa ([] = nenhuma, Brasil todo)."""
     return list(getattr(settings, "SICAR_FOCUS_UFS", []) or [])
 
 
 def focus_bounds():
-    """[[sul, oeste], [norte, leste]] da região de atuação, no formato do
-    `fitBounds` do Leaflet; None se não houver."""
-    extents = [e for e in map(uf_extent, focus_ufs()) if e]
+    """[[sul, oeste], [norte, leste]] da região de atuação (ou do Brasil todo,
+    sem região), no formato do `fitBounds` do Leaflet."""
+    extents = [e for e in map(uf_extent, focus_ufs() or _uf_geometries()) if e]
     if not extents:
         return None
     return [[min(e[1] for e in extents), min(e[0] for e in extents)],

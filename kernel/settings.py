@@ -245,8 +245,9 @@ SICAR_WFS_URL = config('SICAR_WFS_URL', default='https://geoserver.car.gov.br/ge
 _UF_LIST = lambda v: [s.strip().upper() for s in v.split(',') if s.strip()]  # noqa: E731
 # Todas as UFs: o CAR do Brasil inteiro vem do SICAR.
 SICAR_WFS_UFS = config('SICAR_WFS_UFS', default='AC,AL,AM,AP,BA,CE,DF,ES,GO,MA,MG,MS,MT,PA,PB,PE,PI,PR,RJ,RN,RO,RR,RS,SC,SE,SP,TO', cast=_UF_LIST)
-# Região de atuação (MATOPIBA): estados em destaque e enquadramento inicial do mapa.
-SICAR_FOCUS_UFS = config('SICAR_FOCUS_UFS', default='TO,MA,PI,BA', cast=_UF_LIST)
+# Região de atuação opcional (ex.: 'TO,MA,PI,BA' para o MATOPIBA): estados em
+# destaque e enquadramento inicial do mapa. Vazio = Brasil todo, sem destaque.
+SICAR_FOCUS_UFS = config('SICAR_FOCUS_UFS', default='', cast=_UF_LIST)
 SICAR_WFS_TIMEOUT = config('SICAR_WFS_TIMEOUT', default=30, cast=int)
 # Cenas CBERS-2B baixadas e corrigidas no servidor (cbers2b_service.py). Fora
 # de MEDIA_ROOT, que o nginx publica; `.cache/` já está no .gitignore.
