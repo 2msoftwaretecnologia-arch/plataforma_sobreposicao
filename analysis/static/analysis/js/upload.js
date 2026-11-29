@@ -340,7 +340,10 @@
             const files = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files : null;
             if (files && files.length > 0) {
                 const zipFile = Array.from(files).find(f => isZip(f));
-                if (zipFile) {
+                const kmlDropped = Array.from(files).find(f => isKml(f));
+                if (!zipFile && kmlDropped) {
+                    analyzeKmlNow(kmlDropped);
+                } else if (zipFile) {
                     const dt = new DataTransfer();
                     dt.items.add(zipFile);
                     zipInput.files = dt.files;
@@ -400,15 +403,85 @@
         dragZoneKml.addEventListener('drop', function (e) {
             const files = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
             if (!files.length) return;
-            const kmlFile = files.find(f => isKml(f)) || files[0];
-            if (isKml(kmlFile)) {
-                const dt = new DataTransfer();
-                dt.items.add(kmlFile);
-                kmlInput.files = dt.files;
-            }
-            setKmlFile(kmlFile);
+            const kmlFile = files.find(f => isKml(f));
+            if (kmlFile) analyzeKmlNow(kmlFile);
+            else setKmlFile(files[0]);
         });
     }
+
+    // KML/KMZ solto em qualquer lugar da tela: escolhe o modo KML e já
+    // envia a análise, sem precisar clicar em "Analisar propriedade".
+    // A pré-visualização é pulada: no envio o mapa já vai buscar a área.
+    function analyzeKmlNow(file) {
+        const radio = document.getElementById('mode_kml');
+        if (!radio || !kmlInput || !window.DataTransfer) return;
+        radio.checked = true;
+        applyMode();
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        kmlInput.files = dt.files;
+        kmlLabelText.textContent = file.name;
+        showNote(kmlPreview);
+        const submitBtn = form.querySelector('[type="submit"]');
+        if (submitBtn) submitBtn.click();
+        else form.submit();
+    }
+
+    function hasFiles(e) {
+        const types = e.dataTransfer && e.dataTransfer.types;
+        return !!types && Array.prototype.indexOf.call(types, 'Files') !== -1;
+    }
+
+    // Moldura e aviso durante o arraste; não captura o mouse, então as
+    // zonas de ZIP e PDF continuam recebendo os próprios arquivos.
+    const dropHint = document.createElement('div');
+    dropHint.className = 'page-drop-hint';
+    dropHint.setAttribute('aria-hidden', 'true');
+    dropHint.innerHTML = '<span class="page-drop-pill"></span>';
+    const dropHintText = dropHint.firstChild;
+    document.body.appendChild(dropHint);
+    let dragDepth = 0;
+    let dropHintTimer = null;
+
+    function setDropHint(text, kind) {
+        clearTimeout(dropHintTimer);
+        dropHintText.textContent = text || '';
+        dropHint.classList.toggle('is-visible', !!text);
+        dropHint.classList.toggle('is-error', kind === 'error');
+        dropHint.classList.toggle('is-framed', kind === 'drag');
+    }
+
+    window.addEventListener('dragenter', function (e) {
+        if (!hasFiles(e)) return;
+        dragDepth++;
+        setDropHint('Solte o KML ou KMZ em qualquer lugar para analisar', 'drag');
+    }, true);
+    window.addEventListener('dragleave', function (e) {
+        if (!hasFiles(e)) return;
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) setDropHint('');
+    }, true);
+    window.addEventListener('drop', function () {
+        dragDepth = 0;
+        setDropHint('');
+    }, true);
+
+    // Sem isto o navegador abre o arquivo no lugar da página.
+    window.addEventListener('dragover', function (e) {
+        if (hasFiles(e)) e.preventDefault();
+    });
+    window.addEventListener('drop', function (e) {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        const files = Array.from(e.dataTransfer.files || []);
+        const kmlFile = files.find(f => isKml(f));
+        if (kmlFile) {
+            analyzeKmlNow(kmlFile);
+        } else if (files.length) {
+            setDropHint('Para analisar direto, solte um arquivo KML ou KMZ', 'error');
+            dropHintTimer = setTimeout(function () { setDropHint(''); }, 3500);
+        }
+    });
 
     function isPdf(file) {
         if (!file) return false;
@@ -474,7 +547,10 @@
             const files = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files : null;
             if (files && files.length > 0 && demoInput) {
                 const pdfFile = Array.from(files).find(f => isPdf(f));
-                if (pdfFile) {
+                const kmlDropped = Array.from(files).find(f => isKml(f));
+                if (!pdfFile && kmlDropped) {
+                    analyzeKmlNow(kmlDropped);
+                } else if (pdfFile) {
                     const dt = new DataTransfer();
                     dt.items.add(pdfFile);
                     demoInput.files = dt.files;
@@ -508,7 +584,10 @@
             const files = e.dataTransfer && e.dataTransfer.files ? e.dataTransfer.files : null;
             if (files && files.length > 0 && reciboInput) {
                 const pdfFile = Array.from(files).find(f => isPdf(f));
-                if (pdfFile) {
+                const kmlDropped = Array.from(files).find(f => isKml(f));
+                if (!pdfFile && kmlDropped) {
+                    analyzeKmlNow(kmlDropped);
+                } else if (pdfFile) {
                     const dt = new DataTransfer();
                     dt.items.add(pdfFile);
                     reciboInput.files = dt.files;

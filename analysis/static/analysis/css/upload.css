@@ -317,3 +317,38 @@
 #group_coord .coord-zone-row[hidden] { display: none; }
 #group_coord select.text-input { cursor: pointer; }
 #group_coord select.text-input option { color: #1f2a22; background: #fbf8f0; }
+
+/* ===== Arrastar KML em qualquer lugar da tela (upload.js) ===== */
+.page-drop-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 16px 32px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+
+.page-drop-hint.is-visible { opacity: 1; }
+
+.page-drop-hint.is-framed {
+  box-shadow: inset 0 0 0 4px var(--green-600, #3a7a4b);
+  background: rgba(20, 40, 28, 0.18);
+}
+
+.page-drop-pill {
+  max-width: 100%;
+  padding: 12px 22px;
+  border-radius: 999px;
+  background: var(--green-600, #3a7a4b);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+
+.page-drop-hint.is-error .page-drop-pill { background: #b3412e; }
