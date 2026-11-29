@@ -25,7 +25,8 @@
     function csrfToken() {
         var el = document.querySelector('input[name="csrfmiddlewaretoken"]');
         if (el) return el.value;
-        var match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+        // Nome em CSRF_COOKIE_NAME (kernel/settings.py).
+        var match = document.cookie.match(/(?:^|;\s*)terraview_csrftoken=([^;]+)/);
         return match ? decodeURIComponent(match[1]) : '';
     }
 

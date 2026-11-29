@@ -117,6 +117,14 @@ LOGIN_URL = 'authentication:login'
 LOGIN_REDIRECT_URL = 'upload_zip_car'
 LOGOUT_REDIRECT_URL = 'upload_zip_car'
 
+# Nomes próprios: cookie não separa por porta, e outro projeto Django no mesmo
+# host (127.0.0.1:8000 no desenvolvimento) usa os padrões `csrftoken` e
+# `sessionid`. Com os mesmos nomes, entrar ou sair num deles trocava o cookie
+# do outro: "CSRF verification failed" no login e erro ao sair.
+# O `maps.js` lê o cookie do CSRF por este nome.
+CSRF_COOKIE_NAME = 'terraview_csrftoken'
+SESSION_COOKIE_NAME = 'terraview_sessionid'
+
 ROOT_URLCONF = 'kernel.urls'
 
 TEMPLATES = [
