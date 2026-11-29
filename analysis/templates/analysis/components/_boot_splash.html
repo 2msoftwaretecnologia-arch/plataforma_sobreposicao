@@ -1,0 +1,326 @@
+{% comment %}
+Tela de carregamento da entrada na plataforma.
+
+Cobre o tempo entre o "Entrar" e o mapa pronto, em duas páginas:
+
+- no login (`modo='login'`): começa escondida e aparece ao enviar o formulário,
+  enquanto o servidor confere a senha e monta a página seguinte (o navegador
+  continua mostrando esta página até a próxima ter o que pintar);
+- na tela inicial (`modo='pagina'`): já vem aberta, com o acesso confirmado, e
+  marca as etapas à medida que acontecem: as bibliotecas do mapa carregadas
+  (DOMContentLoaded) e as imagens de satélite da primeira vista na tela (o
+  evento `terraview:mapa-pronto`, disparado por explorar.js). Some sozinha se
+  esse evento não vier.
+
+Os estilos ficam aqui mesmo para ela pintar sem esperar outro CSS; a animação
+das placas é a do loader da análise (loader.css), que a página precisa ter.
+{% endcomment %}
+<style>
+    .boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        padding: 24px 16px;
+        box-sizing: border-box;
+        color: #fbf8f0;
+        font-family: var(--sans, "Inter", -apple-system, "Segoe UI", sans-serif);
+        background:
+            radial-gradient(ellipse at 50% 38%, rgba(58, 122, 75, 0.55), rgba(18, 39, 26, 0) 62%),
+            repeating-radial-gradient(circle at 18% 112%, rgba(251, 248, 240, 0.045) 0 1px, transparent 1px 34px),
+            #12271a;
+        opacity: 1;
+        transition: opacity 0.45s ease, visibility 0s linear 0s;
+    }
+
+    .boot-splash[hidden] { display: none; }
+
+    .boot-splash.is-leaving {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+    }
+
+    .boot-splash.is-entering { animation: bsFadeIn 0.3s ease both; }
+
+    @keyframes bsFadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    .bs-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--serif, "Fraunces", Georgia, serif);
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+    }
+
+    .bs-brand-mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        background: #dba63f;
+        color: #17301f;
+    }
+
+    .bs-brand-mark svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .bs-brand span { color: #dba63f; }
+
+    .boot-splash .loader-anim { width: min(56vw, 210px); }
+
+    .bs-card {
+        width: min(100%, 340px);
+        padding: 18px 20px 16px;
+        border-radius: 18px;
+        background: rgba(251, 248, 240, 0.06);
+        border: 1px solid rgba(251, 248, 240, 0.12);
+        box-sizing: border-box;
+    }
+
+    .bs-title {
+        margin: 0 0 12px;
+        font-size: 15px;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .bs-steps {
+        list-style: none;
+        margin: 0 0 14px;
+        padding: 0;
+        display: grid;
+        gap: 9px;
+    }
+
+    .bs-step {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 13.5px;
+        line-height: 1.3;
+        color: rgba(251, 248, 240, 0.45);
+        transition: color 0.3s ease;
+    }
+
+    .bs-step[data-state="active"] { color: #fbf8f0; font-weight: 600; }
+    .bs-step[data-state="done"] { color: rgba(251, 248, 240, 0.78); }
+
+    /* Marcador: círculo vazio (a fazer), anel girando (agora) e check (feito) */
+    .bs-dot {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        box-sizing: border-box;
+        border: 2px solid rgba(251, 248, 240, 0.25);
+        position: relative;
+        transition: background-color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .bs-step[data-state="active"] .bs-dot {
+        border-color: rgba(219, 166, 63, 0.3);
+        border-top-color: #dba63f;
+        animation: bsSpin 0.8s linear infinite;
+    }
+
+    .bs-step[data-state="done"] .bs-dot {
+        border-color: #5fa86f;
+        background: #5fa86f;
+    }
+
+    .bs-step[data-state="done"] .bs-dot::after {
+        content: "";
+        position: absolute;
+        left: 5px;
+        top: 2px;
+        width: 4px;
+        height: 8px;
+        border: solid #12271a;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+    @keyframes bsSpin {
+        to { transform: rotate(360deg); }
+    }
+
+    .bs-bar {
+        height: 4px;
+        border-radius: 4px;
+        background: rgba(251, 248, 240, 0.12);
+        overflow: hidden;
+    }
+
+    .bs-bar span {
+        display: block;
+        height: 100%;
+        width: 8%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #c98f2d, #dba63f);
+        transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .bs-hint {
+        margin: 0;
+        min-height: 1.3em;
+        font-size: 12.5px;
+        color: rgba(251, 248, 240, 0.55);
+        text-align: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .boot-splash,
+        .boot-splash.is-leaving,
+        .bs-bar span { transition: none; }
+        .boot-splash.is-entering { animation: none; }
+        .bs-step[data-state="active"] .bs-dot { animation-duration: 2.4s; }
+    }
+</style>
+{# Sem JavaScript nada tiraria a tela da frente: nesse caso ela não aparece. #}
+<noscript><style>.boot-splash { display: none !important; }</style></noscript>
+
+<div id="boot-splash" class="boot-splash" data-modo="{{ modo }}" role="status" aria-live="polite"
+    aria-label="Carregando a plataforma"{% if modo == 'login' %} hidden{% endif %}>
+    <div class="bs-brand" aria-hidden="true">
+        <div class="bs-brand-mark">
+            <svg viewBox="0 0 24 24"><path d="M12 21V9"/><path d="M12 9c-2.8 0-4.5-1.8-4.5-4.5C10.2 4.5 12 6.2 12 9zM12 9c2.8 0 4.5-1.8 4.5-4.5C13.8 4.5 12 6.2 12 9zM12 14c-2.8 0-4.5-1.8-4.5-4.5 2.7 0 4.5 1.7 4.5 4.5zM12 14c2.8 0 4.5-1.8 4.5-4.5-2.7 0-4.5 1.7-4.5 4.5zM12 19c-2.8 0-4.5-1.8-4.5-4.5 2.7 0 4.5 1.7 4.5 4.5zM12 19c2.8 0 4.5-1.8 4.5-4.5-2.7 0-4.5 1.7-4.5 4.5z"/></svg>
+        </div>
+        <div>TerraView <span>Tocantins</span></div>
+    </div>
+
+    <div class="loader-anim" aria-hidden="true">
+        {% include 'analysis/components/_loader_anim.html' with p='bs' %}
+    </div>
+
+    <div class="bs-card">
+        <p class="bs-title">Preparando sua área de trabalho</p>
+        <ol class="bs-steps">
+            <li class="bs-step" data-state="{% if modo == 'login' %}active{% else %}done{% endif %}">
+                <span class="bs-dot" aria-hidden="true"></span>
+                <span>{% if modo == 'login' %}Confirmando seu acesso{% else %}Acesso confirmado{% endif %}</span>
+            </li>
+            <li class="bs-step" data-state="{% if modo == 'login' %}todo{% else %}active{% endif %}">
+                <span class="bs-dot" aria-hidden="true"></span>
+                <span>Carregando as ferramentas do mapa</span>
+            </li>
+            <li class="bs-step" data-state="todo">
+                <span class="bs-dot" aria-hidden="true"></span>
+                <span>Baixando as imagens de satélite</span>
+            </li>
+        </ol>
+        <div class="bs-bar" aria-hidden="true"><span></span></div>
+    </div>
+
+    <p class="bs-hint" id="boot-splash-hint"></p>
+</div>
+
+<script>
+(function () {
+    var splash = document.getElementById('boot-splash');
+    if (!splash) return;
+    var steps = splash.querySelectorAll('.bs-step');
+    var bar = splash.querySelector('.bs-bar span');
+    var hint = document.getElementById('boot-splash-hint');
+    var modo = splash.getAttribute('data-modo');
+    var timers = [];
+
+    // `active` = índice da etapa em andamento; as anteriores ficam feitas.
+    function setStep(active) {
+        for (var i = 0; i < steps.length; i++) {
+            steps[i].setAttribute('data-state', i < active ? 'done' : (i === active ? 'active' : 'todo'));
+        }
+        // A barra anda um pouco dentro da etapa atual para não parecer parada.
+        bar.style.width = Math.min(100, ((active + 0.45) / steps.length) * 100) + '%';
+    }
+
+    // Se demorar, explica o porquê em vez de deixar a pessoa na dúvida.
+    function slowHints() {
+        timers.push(setTimeout(function () {
+            hint.textContent = 'A primeira entrada do dia pode levar alguns segundos.';
+        }, 4000));
+        timers.push(setTimeout(function () {
+            hint.textContent = 'Conexão lenta? Já estamos quase lá.';
+        }, 9000));
+    }
+
+    function clearTimers() {
+        timers.forEach(clearTimeout);
+        timers = [];
+    }
+
+    function hide() {
+        if (splash.classList.contains('is-leaving')) return;
+        clearTimers();
+        setStep(steps.length);
+        splash.setAttribute('aria-busy', 'false');
+        // Deixa o check final aparecer antes de sumir.
+        setTimeout(function () {
+            splash.classList.add('is-leaving');
+            setTimeout(function () {
+                if (splash.parentNode) splash.parentNode.removeChild(splash);
+            }, 500);
+        }, 180);
+    }
+
+    if (modo === 'login') {
+        var form = splash.parentNode.querySelector('form.auth-form') || document.querySelector('form.auth-form');
+        if (!form) return;
+        form.addEventListener('submit', function (e) {
+            if (e.defaultPrevented) return;
+            splash.hidden = false;
+            splash.classList.add('is-entering');
+            splash.setAttribute('aria-busy', 'true');
+            setStep(0);
+            slowHints();
+            // A resposta do servidor chega com a página seguinte; se nada
+            // vier (rede caiu), devolve o formulário em vez de travar a tela.
+            timers.push(setTimeout(function () {
+                splash.hidden = true;
+                clearTimers();
+                hint.textContent = '';
+            }, 45000));
+        });
+        // Voltar para o login pelo histórico (bfcache) não pode reabrir a tela.
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) {
+                splash.hidden = true;
+                clearTimers();
+                hint.textContent = '';
+            }
+        });
+        return;
+    }
+
+    splash.setAttribute('aria-busy', 'true');
+    setStep(1);
+    slowHints();
+
+    document.addEventListener('DOMContentLoaded', function () { setStep(2); });
+    document.addEventListener('terraview:mapa-pronto', hide);
+    // Sem o aviso do mapa (erro em algum script, imagem que não responde),
+    // a página não fica escondida: some um pouco depois do `load`...
+    window.addEventListener('load', function () { timers.push(setTimeout(hide, 4000)); });
+    // ...e, no pior caso, por tempo.
+    setTimeout(hide, 20000);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) hide(); });
+})();
+</script>

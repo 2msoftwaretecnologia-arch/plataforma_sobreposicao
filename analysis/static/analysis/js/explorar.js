@@ -225,6 +225,26 @@
     var panel = api.panel;
     var container = map.getContainer();
 
+    // Tira a tela de carregamento (components/_boot_splash.html) quando a
+    // imagem de satélite da primeira vista termina de chegar. `load` do
+    // GridLayer vem também quando algum ladrilho falha.
+    (function () {
+        var sent = false;
+        function ready() {
+            if (sent) return;
+            sent = true;
+            doc.dispatchEvent(new global.CustomEvent('terraview:mapa-pronto'));
+        }
+        var grids = 0;
+        map.eachLayer(function (layer) {
+            if (layer instanceof L.GridLayer) {
+                grids++;
+                layer.once('load', ready);
+            }
+        });
+        if (!grids) global.setTimeout(ready, 0);
+    })();
+
     // Com o opt-in, o próprio mapa também precisa entrar no Geoman.
     if (hasPm && !map.pm) {
         map.options.pmIgnore = false;

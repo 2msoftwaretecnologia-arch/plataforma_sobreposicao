@@ -31,6 +31,8 @@ propriedade é opcional e fica na gaveta "Analisar propriedade".
 
 <body class="ex-page">
 
+    {% include 'analysis/components/_boot_splash.html' with modo='pagina' %}
+
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
         <defs>
             <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
@@ -154,7 +156,7 @@ propriedade é opcional e fica na gaveta "Analisar propriedade".
     <script src="{% static 'analysis/js/download_area.js' %}"></script>
     <script src="{% static 'analysis/js/map_3d_view.js' %}?v=20261125"></script>
     <script src="{% static 'analysis/js/property_locate.js' %}?v=20261129"></script>
-    <script src="{% static 'analysis/js/explorar.js' %}?v=20261125"></script>
+    <script src="{% static 'analysis/js/explorar.js' %}?v=20261129"></script>
     <script src="{% static 'analysis/js/upload.js' %}?v=20261129" defer></script>
 </body>
 
