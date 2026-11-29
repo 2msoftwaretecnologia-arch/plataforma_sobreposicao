@@ -18,6 +18,7 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
+from django.templatetags.static import static
 
 from control_panel.access_service import denied_layers, require_layer, filter_result, filter_batch_item
 
@@ -410,7 +411,10 @@ def _bases_3d_config(request):
         'carWmsUrl': (reverse('car_wms_tile', args=(0, 0, 0)).replace('/0/0/0.png', '/{z}/{x}/{y}.png')
                       if sicar_wms.wms_ufs() else ''),
         'carWmsUfs': sicar_wms.wms_ufs(),
-        'carWmsBoxes': [sicar_wfs.UF_BBOX[uf] for uf in sicar_wms.wms_ufs() if uf in sicar_wfs.UF_BBOX],
+        'carWmsBoxes': [b for b in map(sicar_wfs.uf_extent, sicar_wms.wms_ufs()) if b],
+        # Divisas dos estados (malha do IBGE), desenhadas no mapa.
+        'ufsUrl': static('analysis/data/brasil_ufs.geojson'),
+        'ufsDetailUrl': static('analysis/data/brasil_ufs_detalhe.geojson'),
         # `{job}` é trocado pelo id da análise gerado no navegador.
         'progressUrl': reverse('analysis_progress', args=('JOB',)).replace('JOB', '{job}'),
         'cancelUrl': reverse('analysis_cancel', args=('JOB',)).replace('JOB', '{job}'),

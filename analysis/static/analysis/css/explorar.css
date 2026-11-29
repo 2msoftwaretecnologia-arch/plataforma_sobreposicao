@@ -489,6 +489,23 @@ html, body.ex-page {
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
 }
 
+/* Sigla de cada estado no centro do contorno (camada "Divisas dos estados"). */
+#map-imoveis .leaflet-tooltip.ex-uf-label {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.6);
+}
+
+#map-imoveis .leaflet-tooltip.ex-uf-label::before {
+  display: none;
+}
+
 /* ===== Gaveta da análise (opcional) ===== */
 .ex-drawer,
 .ex-hud {

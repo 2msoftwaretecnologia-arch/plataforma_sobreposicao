@@ -18,11 +18,13 @@ import ssl
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
 
 import requests
 from requests.adapters import HTTPAdapter
 from django.conf import settings
-from django.contrib.gis.geos import GEOSGeometry
+from django.contrib.gis.geos import GEOSGeometry, Polygon
 
 from car_system.models import SicarRecord
 
@@ -36,15 +38,11 @@ PAGE_SIZE = 5000
 # inteira: a análise usa o que já está no banco para ela.
 MAX_FEATURES_PER_UF = 20000
 
-# Retângulo aproximado de cada UF (lon/lat, SIRGAS 2000) com folga, só para
-# não consultar estados que a área nem toca. UF sem retângulo aqui é sempre
-# consultada.
-UF_BBOX = {
-    "TO": (-51.0, -13.8, -45.4, -4.9),
-    "MA": (-48.9, -10.5, -41.5, -0.8),
-    "PI": (-46.2, -11.2, -40.1, -2.5),
-    "BA": (-46.9, -18.6, -37.0, -8.3),
-}
+# Contorno dos estados (malha intermediária do IBGE, ~10 m de precisão), o
+# mesmo que o mapa desenha: só consulta o SICAR das UFs que a área toca.
+UFS_GEOJSON = Path(__file__).resolve().parents[2] / "analysis" / "static" / "analysis" / "data" / "brasil_ufs.geojson"
+# Folga (graus, ~1 km) para a imprecisão da malha na divisa.
+UF_MARGIN_DEG = 0.01
 
 # Formato do número do CAR: UF-código IBGE do município-hash. Validado antes
 # de ir para o CQL_FILTER.
@@ -84,15 +82,38 @@ def configured_ufs():
     return list(getattr(settings, "SICAR_WFS_UFS", []) or [])
 
 
-def ufs_for_extent(extent):
-    """UFs configuradas cujo retângulo toca `extent` (xmin, ymin, xmax, ymax)."""
-    xmin, ymin, xmax, ymax = extent
-    ufs = []
-    for uf in configured_ufs():
-        box = UF_BBOX.get(uf)
-        if box is None or not (xmax < box[0] or xmin > box[2] or ymax < box[1] or ymin > box[3]):
-            ufs.append(uf)
-    return ufs
+@lru_cache(maxsize=1)
+def _uf_geometries():
+    """{sigla: contorno do estado com a folga} (carregado uma vez)."""
+    data = json.loads(UFS_GEOJSON.read_text(encoding="utf-8"))
+    geoms = {}
+    for feature in data["features"]:
+        geom = GEOSGeometry(json.dumps(feature["geometry"]))
+        geom.srid = SRID
+        geoms[feature["properties"]["sigla"]] = geom.buffer(UF_MARGIN_DEG)
+    return geoms
+
+
+@lru_cache(maxsize=1)
+def uf_shapes():
+    """{sigla: contorno preparado} — `intersects` bem mais rápido."""
+    return {uf: geom.prepared for uf, geom in _uf_geometries().items()}
+
+
+def uf_extent(uf):
+    """Retângulo (xmin, ymin, xmax, ymax) do estado, ou None."""
+    geom = _uf_geometries().get(uf)
+    return geom.extent if geom is not None else None
+
+
+def ufs_for_extent(extent, ufs=None):
+    """UFs (as configuradas, por padrão) cujo contorno toca o retângulo
+    `extent` (xmin, ymin, xmax, ymax). UF sem contorno conhecido entra sempre."""
+    box = Polygon.from_bbox(extent)
+    box.srid = SRID
+    shapes = uf_shapes()
+    return [uf for uf in (configured_ufs() if ufs is None else ufs)
+            if uf not in shapes or shapes[uf].intersects(box)]
 
 
 def _layer(uf):

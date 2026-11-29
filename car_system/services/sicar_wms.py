@@ -56,13 +56,9 @@ def tile_bounds_lonlat(z, x, y):
 
 
 def ufs_for_tile(z, x, y):
-    xmin, ymin, xmax, ymax = tile_bounds_lonlat(z, x, y)
-    ufs = []
-    for uf in wms_ufs():
-        box = sicar_wfs.UF_BBOX.get(uf)
-        if box is None or not (xmax < box[0] or xmin > box[2] or ymax < box[1] or ymin > box[3]):
-            ufs.append(uf)
-    return ufs
+    """UFs do WMS cujo contorno toca o tile: no Tocantins longe da divisa,
+    nenhuma, e o tile nem vai ao SICAR."""
+    return sicar_wfs.ufs_for_extent(tile_bounds_lonlat(z, x, y), wms_ufs())
 
 
 def wms_url():

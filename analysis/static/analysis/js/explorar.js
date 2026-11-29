@@ -883,6 +883,74 @@
         { code: 'CA', label: 'Cancelado', color: '#d9d3c7' }
     ];
     var carWmsLayer = null;
+
+    // =====================================================================
+    // Divisas dos estados (malha do IBGE)
+    // =====================================================================
+
+    var UFS_STORE = 'terraview:explorar:ufs';
+    // Malha leve (com as siglas) na visão geral; a detalhada, mais fiel na
+    // divisa, só é baixada quando o mapa chega a este zoom.
+    var UFS_DETAIL_ZOOM = 9;
+    var UFS_STYLE = { color: '#ffffff', weight: 1.8, opacity: 0.9, fill: false, dashArray: '8 5' };
+    var ufsOn = false, ufsToggle = null, ufsCoarse = null, ufsDetail = null, ufsFetching = {};
+
+    function ufsPane() {
+        if (!map.getPane('ufs')) {
+            // Abaixo do CAR (379/380) e dos desenhos.
+            var pane = map.createPane('ufs');
+            pane.style.zIndex = 370;
+            pane.style.pointerEvents = 'none';
+        }
+    }
+
+    function fetchUfs(url, labels, done) {
+        if (!url || ufsFetching[url]) return;
+        ufsFetching[url] = true;
+        ufsPane();
+        fetch(url)
+            .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+            .then(function (data) {
+                done(L.geoJSON(data, {
+                    pane: 'ufs', interactive: false, style: UFS_STYLE,
+                    onEachFeature: labels ? function (f, layer) {
+                        layer.bindTooltip(f.properties.sigla, {
+                            permanent: true, direction: 'center', className: 'ex-uf-label', pane: 'ufs'
+                        });
+                    } : null
+                }));
+                refreshUfs();
+            })
+            .catch(function () { ufsFetching[url] = false; });
+    }
+
+    function showLayer(layer, on) {
+        if (!layer) return;
+        if (on && !map.hasLayer(layer)) layer.addTo(map);
+        if (!on && map.hasLayer(layer)) map.removeLayer(layer);
+    }
+
+    function refreshUfs() {
+        var near = map.getZoom() >= UFS_DETAIL_ZOOM;
+        if (ufsOn && near && !ufsDetail) {
+            fetchUfs(cfg.ufsDetailUrl, false, function (layer) { ufsDetail = layer; });
+        }
+        if (ufsOn && !ufsCoarse) {
+            fetchUfs(cfg.ufsUrl, true, function (layer) { ufsCoarse = layer; });
+        }
+        var detail = ufsOn && near && !!ufsDetail;
+        showLayer(ufsDetail, detail);
+        // Enquanto a detalhada não chega, a leve segue no lugar.
+        showLayer(ufsCoarse, ufsOn && !detail);
+    }
+
+    function setUfs(on) {
+        ufsOn = on;
+        save(UFS_STORE, on);
+        if (ufsToggle) ufsToggle.checked = on;
+        refreshUfs();
+    }
+    map.on('zoomend', refreshUfs);
     var carLayer = null, carOn = false, carToggle = null, carNote = null, carLegend = null;
     // Zoom do Leaflet = zoom do MapLibre + 1 (tiles de 512 px).
     var carMinZoom = sicar ? sicar.min_zoom + 1 : 0;
@@ -1075,8 +1143,17 @@
         statusEl.setAttribute('role', 'status');
         listEl = el('div', 'ex-items', section);
 
-        if (sicar && cfg.tilesUrl) {
+        if ((sicar && cfg.tilesUrl) || cfg.ufsUrl) {
             el('div', 'map-panel-subheading', section, 'Camadas opcionais');
+        }
+        if (cfg.ufsUrl) {
+            var ufsRow = el('label', 'ex-switch', section);
+            ufsToggle = el('input', '', ufsRow);
+            ufsToggle.type = 'checkbox';
+            el('span', '', ufsRow, 'Divisas dos estados');
+            ufsToggle.addEventListener('change', function () { setUfs(ufsToggle.checked); });
+        }
+        if (sicar && cfg.tilesUrl) {
             var row = el('label', 'ex-switch', section);
             carToggle = el('input', '', row);
             carToggle.type = 'checkbox';
@@ -1108,6 +1185,8 @@
     })();
 
     if (carToggle && load(CAR_STORE) === true) setCar(true);
+    // Ligado por padrão; só fica desligado se a pessoa desligou.
+    if (ufsToggle) setUfs(load(UFS_STORE) !== false);
 
     // =====================================================================
     // Visão 3D (seletor 2D | 2D + 3D | 3D do topo)

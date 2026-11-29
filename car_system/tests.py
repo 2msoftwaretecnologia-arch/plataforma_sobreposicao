@@ -43,9 +43,21 @@ class SicarWfsTests(SimpleTestCase):
         self.assertIn("BA", sicar_wfs.ufs_for_extent((-45.8, -12.2, -45.7, -12.1)))  # LEM
         self.assertEqual(sicar_wfs.ufs_for_extent((-46.7, -23.6, -46.6, -23.5)), [])  # São Paulo
 
-    @override_settings(SICAR_WFS_UFS=["TO"])
+    @override_settings(SICAR_WFS_UFS=["BA"])
     def test_ufs_for_extent_respeita_configuracao(self):
-        self.assertEqual(sicar_wfs.ufs_for_extent((-45.8, -12.2, -45.7, -12.1)), ["TO"])
+        self.assertEqual(sicar_wfs.ufs_for_extent((-48.5, -10.3, -48.3, -10.1)), [])  # Palmas
+
+    def test_ufs_for_extent_usa_o_contorno_real(self):
+        # Carolina (MA), na divisa com o TO pelo rio Tocantins: os dois.
+        self.assertEqual(sicar_wfs.ufs_for_extent((-47.50, -7.36, -47.42, -7.30)), ["TO", "MA"])
+        # Oeste do TO: dentro do retângulo do MA/PA, mas longe do contorno do MA.
+        self.assertEqual(sicar_wfs.ufs_for_extent((-49.2, -8.6, -49.1, -8.5)), ["TO"])
+
+    def test_uf_extent(self):
+        xmin, ymin, xmax, ymax = sicar_wfs.uf_extent("TO")
+        self.assertAlmostEqual(xmin, -50.74, delta=0.1)
+        self.assertAlmostEqual(ymax, -5.17, delta=0.1)
+        self.assertIsNone(sicar_wfs.uf_extent("XX"))
 
     def test_build_record(self):
         record = sicar_wfs.build_record(FEATURE)
@@ -101,7 +113,7 @@ class SicarWfsTests(SimpleTestCase):
                 return [FEATURE], True
             raise requests.ConnectionError("fora do ar")
         fetch_extent.side_effect = fake
-        geom = Polygon.from_bbox((-48.94, -7.14, -48.90, -7.10))
+        geom = Polygon.from_bbox((-47.50, -7.36, -47.42, -7.30))  # divisa TO/MA
         geom.srid = 4674
         result = sicar_wfs.sync_geometry(geom)
         self.assertIn("TO", result.ufs_ok)
