@@ -262,7 +262,12 @@ def cities_summary():
 
 def cars_at_point(lon, lat):
     """CARs do SICAR que contêm o ponto, do maior para o menor (como em
-    `kmz_points_service.locate_cars`): imóveis declarados podem se sobrepor."""
+    `kmz_points_service.locate_cars`): imóveis declarados podem se sobrepor.
+    Antes traz do WFS do SICAR os imóveis do ponto (fora do Tocantins a base
+    local não os tem)."""
+    from django.contrib.gis.geos import Point
+    from car_system.services import sicar_wfs
+    sicar_wfs.sync_geometry(Point(lon, lat, srid=4674))
     with connection.cursor() as cursor:
         cursor.execute("""
             SELECT numero_car

@@ -104,6 +104,7 @@ from analysis.services.view_services.kmz_points_service import (
 from analysis.validators import validate_car_number
 
 # Local apps – car_system / kernel
+from car_system.services import sicar_wfs, sicar_wms
 from car_system.utils import get_sicar_record
 from kernel.utils import extract_geometry, locate_city_state
 
@@ -405,6 +406,11 @@ def _bases_3d_config(request):
         'bases': [b for b in bases_summary() if b['modelo'] not in denied_layers(request.user)],
         'cities': cities_summary() if 'SicarRecord' not in denied_layers(request.user) else [],
         'propertyUrl': reverse('base_property_outline'),
+        # CAR de fora da base local (MA, PI, BA...) em imagem do WMS do SICAR.
+        'carWmsUrl': (reverse('car_wms_tile', args=(0, 0, 0)).replace('/0/0/0.png', '/{z}/{x}/{y}.png')
+                      if sicar_wms.wms_ufs() else ''),
+        'carWmsUfs': sicar_wms.wms_ufs(),
+        'carWmsBoxes': [sicar_wfs.UF_BBOX[uf] for uf in sicar_wms.wms_ufs() if uf in sicar_wfs.UF_BBOX],
         # `{job}` é trocado pelo id da análise gerado no navegador.
         'progressUrl': reverse('analysis_progress', args=('JOB',)).replace('JOB', '{job}'),
         'cancelUrl': reverse('analysis_cancel', args=('JOB',)).replace('JOB', '{job}'),
@@ -1299,11 +1305,31 @@ class PropertyOutlineView(View):
                 return JsonResponse({}, status=400)
             car = cars[0] if cars else ''
         outline = property_outline(car) if car else None
+        if not outline and car and not cars and sicar_wfs.sync_car_number(car):
+            # CAR de fora da base local (MA, PI, BA...): veio agora do WFS do SICAR.
+            outline = property_outline(car)
         if not outline:
             return JsonResponse({}, status=404)
         if cars:
             outline.update(car=car, cars=len(cars))
         return JsonResponse(outline)
+
+
+class CarWmsTileView(View):
+    """Imóveis do CAR de MA, PI, BA... (fora da base local) no mapa, pelo WMS
+    do SICAR recolorido no servidor (ver `car_system/services/sicar_wms.py`)."""
+
+    def get(self, request, z, x, y):
+        require_layer('SicarRecord', request.user)
+        try:
+            tile = sicar_wms.car_wms_tile(z, x, y)
+        except sicar_wms.CarWmsError:
+            return HttpResponse(status=502)
+        if not tile:
+            return HttpResponse(status=204)
+        response = HttpResponse(tile, content_type='image/png')
+        response['Cache-Control'] = 'private, max-age=86400'
+        return response
 
 
 def _image_tile_response(fetch):

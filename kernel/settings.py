@@ -237,6 +237,13 @@ PLANET_WMS_URL = config('PLANET_WMS_URL', default='')
 PLANET_API_KEY = config('PLANET_API_KEY', default='')
 COPERNICUS_WMS_URL = config('COPERNICUS_WMS_URL', default='')
 GOOGLE_MAPS_API_KEY = config('GOOGLE_MAPS_API_KEY', default='')
+# CAR consultado ao vivo no WFS do SICAR (car_system/services/sicar_wfs.py):
+# a cada análise os imóveis da área são baixados e gravados em
+# tb_registro_sicar, que funciona como cache e reserva se o WFS cair.
+SICAR_WFS_ENABLED = config('SICAR_WFS_ENABLED', default=True, cast=bool)
+SICAR_WFS_URL = config('SICAR_WFS_URL', default='https://geoserver.car.gov.br/geoserver/sicar/wfs')
+SICAR_WFS_UFS = config('SICAR_WFS_UFS', default='TO,MA,PI,BA', cast=lambda v: [s.strip().upper() for s in v.split(',') if s.strip()])
+SICAR_WFS_TIMEOUT = config('SICAR_WFS_TIMEOUT', default=30, cast=int)
 # Cenas CBERS-2B baixadas e corrigidas no servidor (cbers2b_service.py). Fora
 # de MEDIA_ROOT, que o nginx publica; `.cache/` já está no .gitignore.
 IMAGERY_CACHE_DIR = config('IMAGERY_CACHE_DIR', default=str(BASE_DIR / '.cache' / 'imagens'))

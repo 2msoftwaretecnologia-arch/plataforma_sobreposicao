@@ -278,6 +278,18 @@
     // Grupos fixos (existem mesmo vazios): entram na visão 3D e no "Clicar no
     // mapa" do download de imagem pelo `layersByFonte` de maps.js.
     var drawGroup = L.featureGroup().addTo(map);
+
+    // Os desenhos (e o traço do Geoman enquanto desenha ou edita) ficam em
+    // panes próprios, fora dos que o "Só imagem" esconde (results.css): dá
+    // para desenhar por cima da imagem limpa. Mesma ordem dos panes padrão.
+    var DRAW_PANES = { exDraw: 410, exDrawMarker: 610, exDrawVertex: 620, exDrawLabel: 650, exDrawPopup: 700 };
+    Object.keys(DRAW_PANES).forEach(function (name) {
+        if (!map.getPane(name)) map.createPane(name).style.zIndex = DRAW_PANES[name];
+    });
+    if (hasPm) {
+        map.pm.setGlobalOptions({ panes: { layerPane: 'exDraw', markerPane: 'exDrawMarker', vertexPane: 'exDrawVertex' } });
+    }
+
     var highlightGroup = L.featureGroup().addTo(map);
     api.layersByFonte[DRAW_FONTE] = drawGroup;
     api.legend[DRAW_FONTE] = COLORS[0];
@@ -357,10 +369,10 @@
 
     function layerFor(geometry, color) {
         var kind = kindOf(geometry);
-        var opts = Object.assign({ pmIgnore: false }, pathStyle(color, kind));
+        var opts = Object.assign({ pmIgnore: false, pane: 'exDraw' }, pathStyle(color, kind));
         var toLatLngs = L.GeoJSON.coordsToLatLngs;
         if (kind === 'point') {
-            return L.marker([geometry.coordinates[1], geometry.coordinates[0]], { pmIgnore: false, icon: pinIcon(color) });
+            return L.marker([geometry.coordinates[1], geometry.coordinates[0]], { pmIgnore: false, pane: 'exDrawMarker', icon: pinIcon(color) });
         }
         if (kind === 'line') {
             return L.polyline(toLatLngs(geometry.coordinates, geometry.type === 'LineString' ? 0 : 1), opts);
@@ -385,8 +397,8 @@
         item.layer.downloadLabel = item.name;
         if (item.layer.getTooltip()) item.layer.setTooltipContent(item.name);
         else item.layer.bindTooltip(item.name, item.kind === 'point'
-            ? { permanent: true, direction: 'top', className: 'ex-label' }
-            : { sticky: true });
+            ? { permanent: true, direction: 'top', className: 'ex-label', pane: 'exDrawLabel' }
+            : { sticky: true, pane: 'exDrawLabel' });
     }
 
     function persist() {
@@ -481,7 +493,7 @@
             });
         }
         popupButton(actions, 'Apagar', 'is-danger', function () { removeItem(item); });
-        L.popup({ maxWidth: 320 }).setLatLng(latlng).setContent(box).openOn(map);
+        L.popup({ maxWidth: 320, pane: 'exDrawPopup' }).setLatLng(latlng).setContent(box).openOn(map);
     }
 
     // ----- Barra de dica (mesmo visual da área do download de imagem) -----
@@ -870,6 +882,7 @@
         { code: 'SU', label: 'Suspenso', color: '#ff6b3d' },
         { code: 'CA', label: 'Cancelado', color: '#d9d3c7' }
     ];
+    var carWmsLayer = null;
     var carLayer = null, carOn = false, carToggle = null, carNote = null, carLegend = null;
     // Zoom do Leaflet = zoom do MapLibre + 1 (tiles de 512 px).
     var carMinZoom = sicar ? sicar.min_zoom + 1 : 0;
@@ -921,8 +934,19 @@
         if (carLegend) carLegend.hidden = !on;
         if (!on) {
             if (carLayer && map.hasLayer(carLayer)) map.removeLayer(carLayer);
+            if (carWmsLayer && map.hasLayer(carWmsLayer)) map.removeLayer(carWmsLayer);
             updateCarNote();
             return;
+        }
+        // MA, PI, BA...: imagem do WMS do SICAR (o Tocantins vem da base local).
+        if (cfg.carWmsUrl) {
+            if (!map.getPane('carWms')) {
+                var wmsPane = map.createPane('carWms');
+                wmsPane.style.zIndex = 379;
+                wmsPane.style.pointerEvents = 'none';
+            }
+            if (!carWmsLayer) carWmsLayer = L.tileLayer(cfg.carWmsUrl, { pane: 'carWms', minZoom: carMinZoom, maxZoom: 22 });
+            carWmsLayer.addTo(map);
         }
         if (carLayer) {
             carLayer.addTo(map);
@@ -980,9 +1004,16 @@
         L.popup({ maxWidth: 360 }).setLatLng(latlng).setContent(box).openOn(map);
     }
 
+    // Ponto num estado que aparece pelo WMS do SICAR (sem feições no navegador para conferir).
+    function inCarWmsArea(latlng) {
+        return (cfg.carWmsBoxes || []).some(function (b) {
+            return latlng.lng >= b[0] && latlng.lat >= b[1] && latlng.lng <= b[2] && latlng.lat <= b[3];
+        });
+    }
+
     var carSeq = 0;
     function identifyCar(latlng) {
-        if (!cfg.propertyUrl || !carRenderedAt(latlng)) return;
+        if (!cfg.propertyUrl || !(carRenderedAt(latlng) || inCarWmsArea(latlng))) return;
         var seq = ++carSeq;
         fetch(cfg.propertyUrl + '?lon=' + latlng.lng + '&lat=' + latlng.lat, { credentials: 'same-origin' })
             .then(function (r) { return r.ok ? r.json() : null; })
@@ -1053,6 +1084,11 @@
                 var chip = el('span', 'ex-car-chip', carLegend, s.label);
                 chip.style.setProperty('--c', s.color);
             });
+            if (cfg.carWmsUrl && (cfg.carWmsUfs || []).length) {
+                var wmsChip = el('span', 'ex-car-chip', carLegend, cfg.carWmsUfs.join(', ') + ' (sem status)');
+                wmsChip.style.setProperty('--c', '#4aa3df');
+                wmsChip.title = 'Imóveis vindos direto do SICAR; a cor por status é só do Tocantins.';
+            }
             carNote = el('p', 'ex-status', section);
             carNote.hidden = true;
         }
@@ -1376,7 +1412,7 @@
         say('Procurando o imóvel…', 'loading');
         locator.locate({ mode: 'car', car: car }).then(function (target) {
             if (!target) { say('Não foi possível consultar o CAR agora. Tente de novo.', 'warn'); return; }
-            if (target.status !== 'found') { say('Este CAR não está na base do SICAR do Tocantins.', 'warn'); return; }
+            if (target.status !== 'found') { say('Este CAR não foi encontrado no SICAR.', 'warn'); return; }
             say('');
             var layer = showHighlight(target.features, {
                 label: 'CAR ' + car, area: target.area_ha ? fmt(target.area_ha, 2) + ' ha' : ''

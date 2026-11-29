@@ -68,6 +68,8 @@ class FinalResultBuilder:
             "poligonos_imoveis": property_polygons,
             "alvo_geojson": alvo_geojson,
             "alvo_wkt": alvo_wkt,
+            # Preenchido quando o WFS do SICAR não respondeu (ver `sicar_wfs`).
+            "aviso_sicar": getattr(target, "sicar_warning", None),
         }
         
         return data

@@ -2536,7 +2536,7 @@
 
     /**
      * Botão "Só imagem": esconde de uma vez tudo o que está por cima do mapa
-     * base (contorno do imóvel, bases da análise, camadas temáticas, desenhos)
+     * base (contorno do imóvel, bases da análise, camadas temáticas)
      * para olhar só a imagem de satélite. Só esconde os panes por CSS
      * (`.is-clean` em results.css) — o que estava ligado volta igual ao
      * desligar. Atalho: tecla H.

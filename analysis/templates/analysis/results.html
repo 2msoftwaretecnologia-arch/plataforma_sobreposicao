@@ -231,8 +231,17 @@
         {% endif %}
     </header>
 
-    {% if aviso or erro %}
+    {% if aviso or erro or resultado.aviso_sicar %}
     <div class="rs-alerts">
+        {% if resultado.aviso_sicar %}
+        <section class="alert alert-warn">
+            <div class="alert-icon"><svg class="ico" style="width:24px;height:24px"><use href="#i-alert"/></svg></div>
+            <div>
+                <p class="alert-title">CAR possivelmente desatualizado</p>
+                <p class="alert-text">{{ resultado.aviso_sicar }}</p>
+            </div>
+        </section>
+        {% endif %}
         {% if aviso %}
         <section class="alert alert-warn">
             <div class="alert-icon"><svg class="ico" style="width:24px;height:24px"><use href="#i-alert"/></svg></div>
