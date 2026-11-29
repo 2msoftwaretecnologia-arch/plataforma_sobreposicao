@@ -53,6 +53,17 @@ class SicarWfsTests(SimpleTestCase):
         # Oeste do TO: dentro do retângulo do MA/PA, mas longe do contorno do MA.
         self.assertEqual(sicar_wfs.ufs_for_extent((-49.2, -8.6, -49.1, -8.5)), ["TO"])
 
+    def test_focus_bounds_cobre_o_matopiba(self):
+        (south, west), (north, east) = sicar_wfs.focus_bounds()
+        self.assertLess(south, -18)  # sul da BA
+        self.assertLess(west, -50.5)  # oeste do TO
+        self.assertGreater(north, -1.5)  # norte do MA
+        self.assertGreater(east, -38)  # leste da BA
+
+    @override_settings(SICAR_WFS_UFS=[])
+    def test_focus_bounds_sem_ufs(self):
+        self.assertIsNone(sicar_wfs.focus_bounds())
+
     def test_uf_extent(self):
         xmin, ymin, xmax, ymax = sicar_wfs.uf_extent("TO")
         self.assertAlmostEqual(xmin, -50.74, delta=0.1)

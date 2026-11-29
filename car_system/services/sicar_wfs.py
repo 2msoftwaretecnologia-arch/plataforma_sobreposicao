@@ -106,6 +106,16 @@ def uf_extent(uf):
     return geom.extent if geom is not None else None
 
 
+def focus_bounds():
+    """[[sul, oeste], [norte, leste]] das UFs configuradas (a região de
+    atuação), no formato do `fitBounds` do Leaflet; None se não houver."""
+    extents = [e for e in map(uf_extent, configured_ufs()) if e]
+    if not extents:
+        return None
+    return [[min(e[1] for e in extents), min(e[0] for e in extents)],
+            [max(e[3] for e in extents), max(e[2] for e in extents)]]
+
+
 def ufs_for_extent(extent, ufs=None):
     """UFs (as configuradas, por padrão) cujo contorno toca o retângulo
     `extent` (xmin, ymin, xmax, ymax). UF sem contorno conhecido entra sempre."""

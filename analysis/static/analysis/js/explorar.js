@@ -218,7 +218,9 @@
         free: true,
         imagery: imagery,
         defaultBase: 'Satélite (Google)',
-        view: load(VIEW_STORE)
+        view: load(VIEW_STORE),
+        // Primeira visita: enquadra a região de atuação (MATOPIBA).
+        bounds: cfg.focusBounds || undefined
     });
     if (!api) return;
     var map = api.map;
@@ -892,7 +894,33 @@
     // Malha leve (com as siglas) na visão geral; a detalhada, mais fiel na
     // divisa, só é baixada quando o mapa chega a este zoom.
     var UFS_DETAIL_ZOOM = 9;
-    var UFS_STYLE = { color: '#ffffff', weight: 1.8, opacity: 0.9, fill: false, dashArray: '8 5' };
+    // Estados da região de atuação (MATOPIBA) em destaque; os outros, discretos.
+    var FOCUS_UFS = cfg.focusUfs || [];
+    function isFocus(f) { return FOCUS_UFS.indexOf(f.properties.sigla) >= 0; }
+    function ufStyle(f) {
+        return isFocus(f)
+            ? { color: '#ffffff', weight: 2.6, opacity: 1, fill: false }
+            : { color: '#ffffff', weight: 1, opacity: 0.45, fill: false, dashArray: '6 6' };
+    }
+
+    // Véu escuro fora da região: um retângulo do mundo com os estados em foco
+    // como buracos.
+    function focusMask(data) {
+        var holes = [];
+        data.features.forEach(function (f) {
+            if (!isFocus(f)) return;
+            var g = f.geometry;
+            var polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+            polys.forEach(function (poly) {
+                holes.push(poly[0].map(function (c) { return [c[1], c[0]]; }));
+            });
+        });
+        if (!holes.length) return null;
+        var world = [[-89, -179], [-89, 179], [89, 179], [89, -179]];
+        return L.polygon([world].concat(holes), {
+            pane: 'ufs', interactive: false, stroke: false, fillColor: '#0b1410', fillOpacity: 0.45
+        });
+    }
     var ufsOn = false, ufsToggle = null, ufsCoarse = null, ufsDetail = null, ufsFetching = {};
 
     function ufsPane() {
@@ -911,14 +939,17 @@
         fetch(url)
             .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
             .then(function (data) {
-                done(L.geoJSON(data, {
-                    pane: 'ufs', interactive: false, style: UFS_STYLE,
+                var lines = L.geoJSON(data, {
+                    pane: 'ufs', interactive: false, style: ufStyle,
                     onEachFeature: labels ? function (f, layer) {
                         layer.bindTooltip(f.properties.sigla, {
-                            permanent: true, direction: 'center', className: 'ex-uf-label', pane: 'ufs'
+                            permanent: true, direction: 'center', pane: 'ufs',
+                            className: 'ex-uf-label' + (isFocus(f) ? ' is-focus' : '')
                         });
                     } : null
-                }));
+                });
+                var mask = focusMask(data);
+                done(L.layerGroup(mask ? [mask, lines] : [lines]));
                 refreshUfs();
             })
             .catch(function () { ufsFetching[url] = false; });
