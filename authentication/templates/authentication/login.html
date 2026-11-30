@@ -2,11 +2,6 @@
 
 {% block title %}Entrar | TerraView{% endblock %}
 
-{% block head_extra %}
-{% load static %}
-<link rel="stylesheet" type="text/css" href="{% static 'analysis/css/loader.css' %}">
-{% endblock %}
-
 {% block nav_actions %}
 <span class="auth-nav-hint">Ainda não tem conta?</span>
 <a href="{% url 'authentication:register' %}{% if next %}?next={{ next|urlencode }}{% endif %}" class="btn btn-gold">Criar conta</a>

@@ -13,8 +13,13 @@ Cobre o tempo entre o "Entrar" e o mapa pronto, em duas páginas:
   evento `terraview:mapa-pronto`, disparado por explorar.js). Some sozinha se
   esse evento não vier.
 
-Os estilos ficam aqui mesmo para ela pintar sem esperar outro CSS; a animação
-das placas é a do loader da análise (loader.css), que a página precisa ter.
+A logo abre a tela com uma animação: o mapa entra, o "Terraview" se revela da
+esquerda para a direita e um brilho passa por ele de tempos em tempos enquanto
+carrega. A animação começa no "Entrar" do login e continua na tela inicial do
+ponto em que parou (o horário do clique fica no sessionStorage e vira um
+`animation-delay` negativo em `--bs-t`), em vez de recomeçar na troca de página.
+
+Os estilos ficam aqui mesmo para ela pintar sem esperar outro CSS.
 {% endcomment %}
 <style>
     .boot-splash {
@@ -54,11 +59,106 @@ das placas é a do loader da análise (loader.css), que a página precisa ter.
         to { opacity: 1; }
     }
 
-    .bs-brand { display: flex; justify-content: center; }
+    /* ===== Logo animada =====
+       Mapa e texto são duas imagens posicionadas como na logo inteira
+       (terraview_logo_dark.png, 900×265). `--bs-t` (≤ 0s) adianta todas as
+       animações quando a tela vem do login, para continuar de onde parou. */
+    .bs-logo {
+        position: relative;
+        width: min(86vw, 500px);
+        aspect-ratio: 900 / 265;
+        margin-bottom: 6px;
+    }
 
-    .bs-brand-logo { display: block; height: 72px; width: auto; max-width: 80vw; object-fit: contain; }
+    /* Brilho atrás do mapa */
+    .bs-logo::before {
+        content: "";
+        position: absolute;
+        left: -9%;
+        top: -22%;
+        width: 46%;
+        height: 144%;
+        border-radius: 50%;
+        background: radial-gradient(closest-side, rgba(126, 196, 96, 0.38), rgba(126, 196, 96, 0) 100%);
+        animation:
+            bsGlowIn 1s ease-out calc(var(--bs-t, 0s) + 0.1s) both,
+            bsGlow 3.6s ease-in-out calc(var(--bs-t, 0s) + 1.1s) infinite;
+    }
 
-    .boot-splash .loader-anim { width: min(56vw, 210px); }
+    .bs-logo-mark {
+        position: absolute;
+        left: 0.11%;
+        top: 0.38%;
+        width: 26.67%;
+        height: auto;
+        transform-origin: 50% 75%;
+        filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.35));
+        animation:
+            bsMarkIn 0.85s cubic-bezier(0.2, 1.35, 0.4, 1) calc(var(--bs-t, 0s) + 0s) both,
+            bsFloat 3.6s ease-in-out calc(var(--bs-t, 0s) + 1.1s) infinite;
+    }
+
+    .bs-logo-word {
+        position: absolute;
+        left: 22.67%;
+        top: 21.89%;
+        width: 77.22%;
+        animation: bsReveal 0.9s cubic-bezier(0.65, 0, 0.35, 1) calc(var(--bs-t, 0s) + 0.45s) both;
+    }
+
+    .bs-logo-word img { display: block; width: 100%; height: auto; }
+
+    /* Faixa de luz recortada no formato do texto */
+    .bs-logo-shine {
+        position: absolute;
+        inset: 0;
+        -webkit-mask: url("{% static 'analysis/images/terraview_word_dark.png' %}") 0 0 / 100% 100% no-repeat;
+        mask: url("{% static 'analysis/images/terraview_word_dark.png' %}") 0 0 / 100% 100% no-repeat;
+        background: linear-gradient(105deg, rgba(240, 194, 92, 0) 36%, rgba(240, 194, 92, 0.95) 50%, rgba(240, 194, 92, 0) 64%) no-repeat;
+        background-size: 260% 100%;
+        background-position: 130% 0;
+        animation: bsShine 3.6s ease-in-out calc(var(--bs-t, 0s) + 1.3s) infinite;
+    }
+
+    @keyframes bsMarkIn {
+        0% { opacity: 0; transform: translateY(26px) scale(0.45) rotate(-14deg); }
+        60% { opacity: 1; }
+        100% { opacity: 1; transform: none; }
+    }
+
+    @keyframes bsFloat {
+        0%, 100% { transform: none; }
+        50% { transform: translateY(-5px); }
+    }
+
+    @keyframes bsReveal {
+        from { opacity: 0.2; clip-path: inset(0 100% 0 0); transform: translateX(-10px); }
+        to { opacity: 1; clip-path: inset(0 -2% 0 0); transform: none; }
+    }
+
+    @keyframes bsShine {
+        0% { background-position: 130% 0; }
+        40%, 100% { background-position: -30% 0; }
+    }
+
+    @keyframes bsGlowIn {
+        from { opacity: 0; transform: scale(0.6); }
+        to { opacity: 1; transform: none; }
+    }
+
+    @keyframes bsGlow {
+        0%, 100% { opacity: 1; transform: none; }
+        50% { opacity: 0.6; transform: scale(1.08); }
+    }
+
+    /* Os passos aparecem depois que a logo se monta */
+    .bs-card,
+    .bs-hint { animation: bsRise 0.55s ease-out calc(var(--bs-t, 0s) + 1.05s) both; }
+
+    @keyframes bsRise {
+        from { opacity: 0; transform: translateY(12px); }
+        to { opacity: 1; transform: none; }
+    }
 
     .bs-card {
         width: min(100%, 340px);
@@ -164,7 +264,13 @@ das placas é a do loader da análise (loader.css), que a página precisa ter.
         .boot-splash,
         .boot-splash.is-leaving,
         .bs-bar span { transition: none; }
-        .boot-splash.is-entering { animation: none; }
+        .boot-splash.is-entering,
+        .bs-logo::before,
+        .bs-logo-mark,
+        .bs-logo-word,
+        .bs-logo-shine,
+        .bs-card,
+        .bs-hint { animation: none; }
         .bs-step[data-state="active"] .bs-dot { animation-duration: 2.4s; }
     }
 </style>
@@ -173,12 +279,12 @@ das placas é a do loader da análise (loader.css), que a página precisa ter.
 
 <div id="boot-splash" class="boot-splash" data-modo="{{ modo }}" role="status" aria-live="polite"
     aria-label="Carregando a plataforma"{% if modo == 'login' %} hidden{% endif %}>
-    <div class="bs-brand" aria-hidden="true">
-        <img class="bs-brand-logo" src="{% static 'analysis/images/terraview_logo_dark.png' %}" alt="TerraView — Plataforma geoambiental inteligente" width="900" height="265">
-    </div>
-
-    <div class="loader-anim" aria-hidden="true">
-        {% include 'analysis/components/_loader_anim.html' with p='bs' %}
+    <div class="bs-logo" aria-hidden="true">
+        <img class="bs-logo-mark" src="{% static 'analysis/images/terraview_mark_dark.png' %}" alt="" width="240" height="263">
+        <div class="bs-logo-word">
+            <img src="{% static 'analysis/images/terraview_word_dark.png' %}" alt="" width="695" height="147">
+            <span class="bs-logo-shine"></span>
+        </div>
     </div>
 
     <div class="bs-card">
@@ -212,6 +318,23 @@ das placas é a do loader da análise (loader.css), que a página precisa ter.
     var hint = document.getElementById('boot-splash-hint');
     var modo = splash.getAttribute('data-modo');
     var timers = [];
+    var INTRO_KEY = 'terraview:intro-inicio';
+    var INTRO_MS = 1700; // tempo até a logo e os passos terminarem de entrar
+    var introStart = Date.now();
+
+    // Veio do "Entrar" agora há pouco: continua a animação de onde parou.
+    if (modo !== 'login') {
+        try {
+            var t0 = parseInt(sessionStorage.getItem(INTRO_KEY), 10);
+            sessionStorage.removeItem(INTRO_KEY);
+            var elapsed = Date.now() - t0;
+            if (elapsed > 0 && elapsed < 60000) {
+                // Limite de 8 s: além disso o resultado é o mesmo (só os laços).
+                splash.style.setProperty('--bs-t', -Math.min(elapsed, 8000) / 1000 + 's');
+                introStart = t0;
+            }
+        } catch (e) { /* sem sessionStorage: a animação só recomeça */ }
+    }
 
     // `active` = índice da etapa em andamento; as anteriores ficam feitas.
     function setStep(active) {
@@ -239,6 +362,9 @@ das placas é a do loader da análise (loader.css), que a página precisa ter.
 
     function hide() {
         if (splash.classList.contains('is-leaving')) return;
+        // Mapa pronto antes da logo terminar de entrar: espera a animação.
+        var wait = introStart + INTRO_MS - Date.now();
+        if (wait > 0) { setTimeout(hide, wait); return; }
         clearTimers();
         setStep(steps.length);
         splash.setAttribute('aria-busy', 'false');
@@ -256,6 +382,7 @@ das placas é a do loader da análise (loader.css), que a página precisa ter.
         if (!form) return;
         form.addEventListener('submit', function (e) {
             if (e.defaultPrevented) return;
+            try { sessionStorage.setItem(INTRO_KEY, String(Date.now())); } catch (err) { /* ok */ }
             splash.hidden = false;
             splash.classList.add('is-entering');
             splash.setAttribute('aria-busy', 'true');
