@@ -153,15 +153,44 @@
         {% endif %}
     </section>
     <section class="st-card">
-        <div class="st-card-head"><h2>Objetivo na plataforma</h2></div>
+        <div class="st-card-head"><h2>Objetivos na plataforma</h2><span class="st-card-note">Cada um pode marcar mais de um</span></div>
         {% if stats.objetivo_donut %}
             {% include 'control_panel/partials/storage_donut.html' with donut=stats.objetivo_donut center_value=stats.total center_label="usuários" donut_id="donut-objetivo" %}
         {% endif %}
     </section>
     <section class="st-card">
-        <div class="st-card-head"><h2>Situação do cadastro</h2></div>
+        <div class="st-card-head"><h2>Situação do cadastro</h2>
+            <a class="st-card-note" href="?status=contato#lista-usuarios" title="Ver quem aceitou receber contato">{{ stats.aceitam_contato }} aceita{{ stats.aceitam_contato|pluralize:"m" }} contato</a></div>
         {% if stats.status_donut %}
             {% include 'control_panel/partials/storage_donut.html' with donut=stats.status_donut center_value=stats.completos_pct center_label="completos" donut_id="donut-status" %}
+        {% endif %}
+    </section>
+</div>
+
+{# Perguntas do questionário ampliado (quem respondeu antes dele entra em "Não informado"). #}
+<div class="us-donuts us-donuts-4">
+    <section class="st-card">
+        <div class="st-card-head"><h2>Vínculo de trabalho</h2></div>
+        {% if stats.vinculo_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.vinculo_donut center_value=stats.total center_label="usuários" donut_id="donut-vinculo" %}
+        {% endif %}
+    </section>
+    <section class="st-card">
+        <div class="st-card-head"><h2>Município</h2></div>
+        {% if stats.municipio_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.municipio_donut center_value=stats.total center_label="usuários" donut_id="donut-municipio" %}
+        {% endif %}
+    </section>
+    <section class="st-card">
+        <div class="st-card-head"><h2>Imóveis por mês</h2></div>
+        {% if stats.volume_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.volume_donut center_value=stats.total center_label="usuários" donut_id="donut-volume" %}
+        {% endif %}
+    </section>
+    <section class="st-card">
+        <div class="st-card-head"><h2>Como conheceu</h2></div>
+        {% if stats.origem_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.origem_donut center_value=stats.total center_label="usuários" donut_id="donut-origem" %}
         {% endif %}
     </section>
 </div>
@@ -214,7 +243,7 @@
         <label class="us-search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <span class="sr-only">Buscar</span>
-            <input type="search" name="q" value="{{ filtros.q }}" placeholder="Buscar por nome ou e-mail">
+            <input type="search" name="q" value="{{ filtros.q }}" placeholder="Buscar por usuário, nome ou WhatsApp">
         </label>
         <label class="us-select"><span class="sr-only">Situação</span>
             <select name="status">
@@ -258,13 +287,19 @@
                             <span class="us-avatar" style="--av: {{ usuario.avatar_color }}" aria-hidden="true">{{ usuario.username|slice:":1"|upper }}</span>
                             <span class="us-identity-text">
                                 <strong>{{ usuario.username }}</strong>
-                                <small>{{ usuario.email|default:"Sem e-mail" }}</small>
+                                {% if usuario.profile.nome %}<small class="us-name">{{ usuario.profile.nome }}</small>{% endif %}
+                                {% if usuario.profile.whatsapp %}
+                                <small><a class="us-whats" href="{{ usuario.profile.whatsapp_link }}" target="_blank" rel="noopener" title="{% if usuario.profile.aceita_contato %}Aceitou receber contato{% else %}Não autorizou contato{% endif %}">{{ usuario.profile.whatsapp }}</a>{% if usuario.profile.aceita_contato %} <span class="us-contact-ok" title="Aceitou receber contato">✓ aceita contato</span>{% endif %}</small>
+                                {% else %}
+                                <small>{{ usuario.email|default:"Sem WhatsApp" }}</small>
+                                {% endif %}
                                 <small class="us-joined">Desde {{ usuario.date_joined|date:"d/m/Y" }}</small>
                             </span>
                         </div>
                     </td>
                     <td data-label="Perfil">
                         <div><span class="us-profile">{{ usuario.profile.profissao_exibicao|default:"—" }}</span>
+                        {% with p=usuario.profile %}{% if p.municipio or p.vinculo %}<small class="us-profile-2">{{ p.municipio_exibicao }}{% if p.municipio and p.vinculo %} · {% endif %}{{ p.get_vinculo_display }}{% if p.empresa %} ({{ p.empresa }}){% endif %}</small>{% endif %}{% endwith %}
                         <small class="us-profile-2">{{ usuario.profile.objetivo_exibicao|default:"" }}</small></div>
                     </td>
                     <td data-label="Situação">

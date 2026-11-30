@@ -1,7 +1,8 @@
 param(
     [string]$Address = '127.0.0.1:8010',
     [string]$SshTarget = 'root@82.25.66.238',
-    [string]$DbContainer = 'plataforma_sobreposicao-postgis-1'
+    [string]$DbContainer = 'plataforma_sobreposicao-postgis-1',
+    [switch]$SkipMigrate
 )
 
 $ErrorActionPreference = 'Stop'
@@ -49,6 +50,29 @@ try {
             Start-Sleep -Milliseconds 500
         }
         if (-not $ready) { throw 'Nao foi possivel conectar ao banco pela porta 5433.' }
+    }
+
+    # Migracoes pendentes: aplica antes de subir o Django. ATENCAO: o banco do
+    # tunel e o de PRODUCAO, entao o migrate daqui vale para o site no ar.
+    # Use -SkipMigrate para so iniciar o servidor sem aplicar nada.
+    if (-not $SkipMigrate) {
+        Write-Host 'Verificando migracoes pendentes...'
+        # No PowerShell 5.1, redirecionar o stderr de um .exe com 'Stop' vira
+        # erro fatal ao primeiro aviso: so aqui, segue em frente.
+        $ErrorActionPreference = 'Continue'
+        & $python manage.py migrate --check *> $null
+        $codigo = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+        if ($codigo -ne 0) {
+            $pendentes = & $python manage.py showmigrations --plan | Select-String -Pattern '^\[ \]'
+            Write-Host 'Migracoes pendentes (serao aplicadas no banco de producao):' -ForegroundColor Yellow
+            $pendentes | ForEach-Object { Write-Host "  $($_.Line.Substring(4).Trim())" -ForegroundColor Yellow }
+            & $python manage.py migrate --noinput
+            if ($LASTEXITCODE -ne 0) { throw "O migrate falhou (codigo $LASTEXITCODE). O servidor nao foi iniciado." }
+            Write-Host 'Migracoes aplicadas.' -ForegroundColor Green
+        } else {
+            Write-Host 'Nenhuma migracao pendente.'
+        }
     }
 
     Write-Host "Iniciando Django em http://$Address/ (Ctrl+C para encerrar)."

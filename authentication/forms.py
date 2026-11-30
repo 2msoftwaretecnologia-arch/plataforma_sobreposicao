@@ -1,6 +1,9 @@
+import re
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
 
+from . import municipios
 from .models import UserProfile
 
 
@@ -15,26 +18,100 @@ class RegisterForm(UserCreationForm):
         self.fields['password2'].help_text = None
 
 
+def normalizar_whatsapp(valor):
+    """Aceita o número com ou sem DDI, espaços, traços e parênteses.
+    Devolve "(63) 99999-9999" (celular) ou "(63) 3333-3333" (fixo), ou
+    levanta ValidationError. Vazio continua vazio (o campo é opcional)."""
+    digitos = re.sub(r'\D', '', valor or '')
+    if not digitos:
+        return ''
+    if len(digitos) in (12, 13) and digitos.startswith('55'):
+        digitos = digitos[2:]
+    if len(digitos) not in (10, 11) or digitos[0] == '0':
+        raise forms.ValidationError('Informe o número com DDD, por exemplo (63) 99999-9999.')
+    ddd, numero = digitos[:2], digitos[2:]
+    return f'({ddd}) {numero[:-4]}-{numero[-4:]}'
+
+
 class OnboardingForm(forms.ModelForm):
+    OBRIGATORIOS = ('nome', 'municipio', 'profissao', 'vinculo', 'objetivos')
+
+    objetivos = forms.MultipleChoiceField(
+        choices=UserProfile.OBJETIVO_CHOICES,
+        widget=forms.CheckboxSelectMultiple,
+        error_messages={'required': 'Marque pelo menos um objetivo.'},
+    )
+    municipio = forms.ChoiceField(
+        error_messages={'required': 'Escolha o município onde você atua.'},
+    )
+
     class Meta:
         model = UserProfile
-        fields = ('objetivo', 'objetivo_outro', 'profissao', 'profissao_outro')
+        fields = (
+            'nome', 'whatsapp', 'municipio',
+            'profissao', 'profissao_outro', 'vinculo', 'empresa', 'volume_mensal',
+            'objetivos', 'objetivo_outro', 'origem', 'origem_outro',
+            'aceita_contato',
+        )
         widgets = {
-            'objetivo': forms.RadioSelect,
+            'whatsapp': forms.TextInput(attrs={
+                'type': 'tel', 'inputmode': 'tel', 'autocomplete': 'tel-national',
+                'placeholder': '(63) 99999-9999',
+            }),
+            'nome': forms.TextInput(attrs={'autocomplete': 'name', 'autofocus': True}),
             'profissao': forms.Select,
+            'vinculo': forms.RadioSelect,
+            'volume_mensal': forms.Select,
+            'origem': forms.Select,
         }
+        error_messages = {
+            'nome': {'required': 'Conte pra gente como você se chama.'},
+            'profissao': {'required': 'Escolha a sua profissão.'},
+            'vinculo': {'required': 'Escolha como você trabalha.'},
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['municipio'].choices = [('', 'Selecione o município')] + municipios.escolhas()
+        for nome in self.OBRIGATORIOS:
+            self.fields[nome].required = True
+        # Choices dos selects: troca o "---------" do Django por um texto.
+        self.fields['profissao'].choices = [('', 'Selecione a profissão')] + UserProfile.PROFISSAO_CHOICES
+        self.fields['volume_mensal'].choices = [('', 'Prefiro não informar')] + UserProfile.VOLUME_CHOICES
+        self.fields['origem'].choices = [('', 'Prefiro não informar')] + UserProfile.ORIGEM_CHOICES
+        # O RadioSelect de um campo com blank=True traz uma opção vazia.
+        self.fields['vinculo'].choices = UserProfile.VINCULO_CHOICES
+        # Respostas do questionário antigo não são opções: não voltam marcadas.
+        if self.instance.objetivos:
+            validos = dict(UserProfile.OBJETIVO_CHOICES)
+            self.initial['objetivos'] = [o for o in self.instance.objetivos if o in validos]
+
+    def clean_nome(self):
+        return ' '.join(self.cleaned_data.get('nome', '').split())
+
+    def clean_whatsapp(self):
+        return normalizar_whatsapp(self.cleaned_data.get('whatsapp', ''))
 
     def clean(self):
         cleaned_data = super().clean()
-        objetivo = cleaned_data.get('objetivo')
-        objetivo_outro = cleaned_data.get('objetivo_outro', '').strip()
-        profissao = cleaned_data.get('profissao')
-        profissao_outro = cleaned_data.get('profissao_outro', '').strip()
+        p = UserProfile
 
-        if objetivo == UserProfile.OBJETIVO_OUTRO and not objetivo_outro:
-            self.add_error('objetivo_outro', 'Conte pra gente qual é o seu objetivo.')
+        def outro(campo, valor_outro, campo_texto, mensagem):
+            texto = (cleaned_data.get(campo_texto) or '').strip()
+            if valor_outro and not texto:
+                self.add_error(campo_texto, mensagem)
+            cleaned_data[campo_texto] = texto if valor_outro else ''
 
-        if profissao == UserProfile.PROFISSAO_OUTRO and not profissao_outro:
-            self.add_error('profissao_outro', 'Conte pra gente qual é a sua profissão.')
+        outro('objetivos', p.OBJETIVO_OUTRO in (cleaned_data.get('objetivos') or []),
+              'objetivo_outro', 'Conte pra gente qual é o seu objetivo.')
+        outro('profissao', cleaned_data.get('profissao') == p.PROFISSAO_OUTRO,
+              'profissao_outro', 'Conte pra gente qual é a sua profissão.')
+        outro('origem', cleaned_data.get('origem') == p.ORIGEM_OUTRO,
+              'origem_outro', 'Conte pra gente como conheceu a plataforma.')
+
+        if cleaned_data.get('vinculo') not in p.VINCULOS_COM_EMPRESA:
+            cleaned_data['empresa'] = ''
+        else:
+            cleaned_data['empresa'] = (cleaned_data.get('empresa') or '').strip()
 
         return cleaned_data

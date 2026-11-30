@@ -9,6 +9,7 @@ from django.db.models.functions import TruncDate
 from django.utils import timezone
 
 from analysis.models import SearchHistory
+from authentication import municipios
 from authentication.models import UserProfile
 
 from . import storage_charts as charts
@@ -96,7 +97,8 @@ def build_users_dashboard(now=None):
     users = list(User.objects.values('id', 'is_staff', 'date_joined', 'last_login'))
     total = len(users)
     profiles = {p['user_id']: p for p in UserProfile.objects.values(
-        'user_id', 'profissao', 'objetivo', 'onboarding_completo')}
+        'user_id', 'profissao', 'objetivos', 'onboarding_completo', 'vinculo',
+        'municipio', 'volume_mensal', 'origem', 'aceita_contato')}
 
     # Situação do cadastro
     admins = sum(1 for u in users if u['is_staff'])
@@ -138,8 +140,16 @@ def build_users_dashboard(now=None):
         'last': last_seen(r['ultima'], now),
     } for r in top_rows]
 
-    profissoes = Counter(profiles.get(u['id'], {}).get('profissao', '') for u in users)
-    objetivos = Counter(profiles.get(u['id'], {}).get('objetivo', '') for u in users)
+    def contar(campo):
+        return Counter(profiles.get(u['id'], {}).get(campo, '') for u in users)
+
+    profissoes = contar('profissao')
+    # Objetivos: cada usuário pode marcar mais de um, então a soma das
+    # fatias é o número de marcações (quem não respondeu conta uma vez).
+    objetivos = Counter()
+    for u in users:
+        objetivos.update(profiles.get(u['id'], {}).get('objetivos') or [''])
+    aceitam_contato = sum(1 for u in users if profiles.get(u['id'], {}).get('aceita_contato'))
 
     pct = lambda n: (n / total * 100) if total else 0
     donut = lambda segs, **kw: charts.build_donut(segs, fmt=fmt_usuarios, **kw)
@@ -174,7 +184,13 @@ def build_users_dashboard(now=None):
             {'label': 'Administradores', 'value': admins, 'color': 'var(--series-7)'},
         ]),
         'profissao_donut': donut(_segments(profissoes, dict(UserProfile.PROFISSAO_CHOICES), 'Outras profissões')),
-        'objetivo_donut': donut(_segments(objetivos, dict(UserProfile.OBJETIVO_CHOICES))),
+        'objetivo_donut': charts.build_donut(_segments(objetivos, UserProfile.OBJETIVO_LABELS),
+                                             fmt=lambda n: plural(int(n), 'marcação', 'marcações')),
+        'vinculo_donut': donut(_segments(contar('vinculo'), dict(UserProfile.VINCULO_CHOICES))),
+        'municipio_donut': donut(_segments(contar('municipio'), municipios.nomes(), 'Outros municípios')),
+        'volume_donut': donut(_segments(contar('volume_mensal'), dict(UserProfile.VOLUME_CHOICES))),
+        'origem_donut': donut(_segments(contar('origem'), dict(UserProfile.ORIGEM_CHOICES))),
+        'aceitam_contato': aceitam_contato,
         'top_users': top_users,
     }
 
@@ -187,6 +203,7 @@ STATUS_FILTROS = {
     'admin': ('Administradores', Q(is_staff=True)),
     'completo': ('Cadastro completo', Q(is_staff=False, profile__onboarding_completo=True)),
     'pendente': ('Onboarding pendente', Q(is_staff=False) & (Q(profile__onboarding_completo=False) | Q(profile__isnull=True))),
+    'contato': ('Aceitam contato', Q(profile__aceita_contato=True)),
 }
 
 ORDENS = {
@@ -208,7 +225,9 @@ def filter_users(params):
 
     if q:
         qs = qs.filter(Q(username__icontains=q) | Q(email__icontains=q)
-                       | Q(first_name__icontains=q) | Q(last_name__icontains=q))
+                       | Q(first_name__icontains=q) | Q(last_name__icontains=q)
+                       | Q(profile__nome__icontains=q) | Q(profile__whatsapp__icontains=q)
+                       | Q(profile__empresa__icontains=q))
     if status in STATUS_FILTROS:
         qs = qs.filter(STATUS_FILTROS[status][1])
     else:

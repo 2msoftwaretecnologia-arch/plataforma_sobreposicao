@@ -1,3 +1,5 @@
+import json
+
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
@@ -74,6 +76,7 @@ class OnboardingView(View):
         return render(request, self.template_name, {
             'form': form,
             'next': _safe_next_url(request) or '',
+            'vinculos_com_empresa': json.dumps(UserProfile.VINCULOS_COM_EMPRESA),
         })
 
 

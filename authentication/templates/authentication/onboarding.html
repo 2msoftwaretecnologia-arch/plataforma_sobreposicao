@@ -14,30 +14,41 @@
 <div class="auth-card auth-card-wide">
     <p class="auth-eyebrow">Só mais um passo</p>
     <h1 class="auth-title">Conte um pouco sobre você</h1>
-    <p class="auth-subtitle">Isso nos ajuda a entender quem usa a plataforma e a priorizar o que é mais útil para você.</p>
+    <p class="auth-subtitle">Isso nos ajuda a entender quem usa a plataforma e a priorizar o que é mais útil para você. Leva menos de um minuto.</p>
+
+    {% if form.errors %}
+    <div class="auth-alert" role="alert">Confira os campos marcados abaixo.</div>
+    {% endif %}
 
     <form method="post" class="auth-form" novalidate id="onboarding_form">
         {% csrf_token %}
         {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
+        {# ---------- Sobre você ---------- #}
+        <h2 class="form-section">Sobre você</h2>
+
         <div class="form-group">
-            <label>Qual é o seu objetivo na plataforma?</label>
-            <div class="option-grid">
-                {% for radio in form.objetivo %}
-                <div class="option-card">
-                    {{ radio.tag }}
-                    <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
-                </div>
-                {% endfor %}
-            </div>
-            {% for error in form.objetivo.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            <label for="{{ form.nome.id_for_label }}">Seu nome</label>
+            {{ form.nome }}
+            {% for error in form.nome.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
         </div>
 
-        <div class="form-group" id="group_objetivo_outro" style="display:none;">
-            <label for="{{ form.objetivo_outro.id_for_label }}">Qual, exatamente?</label>
-            {{ form.objetivo_outro }}
-            {% for error in form.objetivo_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        <div class="form-row">
+            <div class="form-group">
+                <label for="{{ form.whatsapp.id_for_label }}">WhatsApp <span class="optional">opcional</span></label>
+                {{ form.whatsapp }}
+                {% for error in form.whatsapp.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.municipio.id_for_label }}">Município onde atua</label>
+                {{ form.municipio }}
+                {% for error in form.municipio.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
         </div>
+
+        {# ---------- Seu trabalho ---------- #}
+        <h2 class="form-section">Seu trabalho</h2>
 
         <div class="form-group">
             <label for="{{ form.profissao.id_for_label }}">Qual é a sua profissão?</label>
@@ -45,10 +56,76 @@
             {% for error in form.profissao.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
         </div>
 
-        <div class="form-group" id="group_profissao_outro" style="display:none;">
+        <div class="form-group" id="group_profissao_outro" hidden>
             <label for="{{ form.profissao_outro.id_for_label }}">Qual, exatamente?</label>
             {{ form.profissao_outro }}
             {% for error in form.profissao_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+            <label id="label_vinculo">Como você trabalha?</label>
+            <div class="option-grid" role="radiogroup" aria-labelledby="label_vinculo">
+                {% for radio in form.vinculo %}
+                <div class="option-card">
+                    {{ radio.tag }}
+                    <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                </div>
+                {% endfor %}
+            </div>
+            {% for error in form.vinculo.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group" id="group_empresa" hidden>
+            <label for="{{ form.empresa.id_for_label }}">Nome da empresa ou do órgão <span class="optional">opcional</span></label>
+            {{ form.empresa }}
+            {% for error in form.empresa.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.volume_mensal.id_for_label }}">Quantos imóveis você analisa por mês? <span class="optional">opcional</span></label>
+            {{ form.volume_mensal }}
+            {% for error in form.volume_mensal.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        {# ---------- Na plataforma ---------- #}
+        <h2 class="form-section">Na plataforma</h2>
+
+        <div class="form-group">
+            <label id="label_objetivos">O que você quer fazer aqui? <span class="optional">pode marcar mais de um</span></label>
+            <div class="option-grid" role="group" aria-labelledby="label_objetivos">
+                {% for checkbox in form.objetivos %}
+                <div class="option-card">
+                    {{ checkbox.tag }}
+                    <label for="{{ checkbox.id_for_label }}">{{ checkbox.choice_label }}</label>
+                </div>
+                {% endfor %}
+            </div>
+            {% for error in form.objetivos.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group" id="group_objetivo_outro" hidden>
+            <label for="{{ form.objetivo_outro.id_for_label }}">Qual outro objetivo?</label>
+            {{ form.objetivo_outro }}
+            {% for error in form.objetivo_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.origem.id_for_label }}">Como conheceu a plataforma? <span class="optional">opcional</span></label>
+            {{ form.origem }}
+            {% for error in form.origem.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group" id="group_origem_outro" hidden>
+            <label for="{{ form.origem_outro.id_for_label }}">Onde?</label>
+            {{ form.origem_outro }}
+            {% for error in form.origem_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="form-group">
+            <label class="check-line" for="{{ form.aceita_contato.id_for_label }}">
+                {{ form.aceita_contato }}
+                <span>Aceito receber contato da Agropassos sobre a plataforma e seus serviços.</span>
+            </label>
         </div>
 
         <button type="submit" class="btn btn-gold">Concluir cadastro</button>
@@ -57,26 +134,27 @@
 
 <script>
 (function () {
-    function toggleGroup(groupId, value) {
-        document.getElementById(groupId).style.display = value === 'outro' ? 'block' : 'none';
+    var form = document.getElementById('onboarding_form');
+    var comEmpresa = {{ vinculos_com_empresa|safe }};
+
+    function mostrar(groupId, visivel) {
+        document.getElementById(groupId).hidden = !visivel;
     }
 
-    var objetivoInputs = document.querySelectorAll('input[name="objetivo"]');
-    objetivoInputs.forEach(function (input) {
-        input.addEventListener('change', function () {
-            toggleGroup('group_objetivo_outro', input.value);
-        });
-    });
-    var checkedObjetivo = document.querySelector('input[name="objetivo"]:checked');
-    toggleGroup('group_objetivo_outro', checkedObjetivo ? checkedObjetivo.value : '');
-
-    var profissaoSelect = document.querySelector('select[name="profissao"]');
-    if (profissaoSelect) {
-        profissaoSelect.addEventListener('change', function () {
-            toggleGroup('group_profissao_outro', profissaoSelect.value);
-        });
-        toggleGroup('group_profissao_outro', profissaoSelect.value);
+    function valorMarcado(nome) {
+        var marcado = form.querySelector('input[name="' + nome + '"]:checked');
+        return marcado ? marcado.value : '';
     }
+
+    function atualizar() {
+        mostrar('group_profissao_outro', form.elements.profissao.value === 'outro');
+        mostrar('group_origem_outro', form.elements.origem.value === 'outro');
+        mostrar('group_objetivo_outro', !!form.querySelector('input[name="objetivos"][value="outro"]:checked'));
+        mostrar('group_empresa', comEmpresa.indexOf(valorMarcado('vinculo')) !== -1);
+    }
+
+    form.addEventListener('change', atualizar);
+    atualizar();
 })();
 </script>
 {% endblock %}

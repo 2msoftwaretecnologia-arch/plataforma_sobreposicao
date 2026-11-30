@@ -178,3 +178,131 @@ class TelasDoTourTests(SimpleTestCase):
     def test_painel_administrativo_nao_tem_tour(self):
         for arquivo in (self.raiz / 'control_panel' / 'templates').rglob('*.html'):
             self.assertNotIn('tour_guiado', arquivo.read_text(encoding='utf-8'), arquivo.name)
+
+
+# ---------------------------------------------------------------------------
+# Questionário inicial
+# ---------------------------------------------------------------------------
+
+from django import forms as dj_forms  # noqa: E402
+
+from . import municipios  # noqa: E402
+from .forms import OnboardingForm, normalizar_whatsapp  # noqa: E402
+from .models import UserProfile  # noqa: E402
+
+
+class WhatsappTests(SimpleTestCase):
+    def test_formata_celular_e_fixo_com_ou_sem_ddi(self):
+        self.assertEqual(normalizar_whatsapp('63 99999-1234'), '(63) 99999-1234')
+        self.assertEqual(normalizar_whatsapp('+55 (63) 99999-1234'), '(63) 99999-1234')
+        self.assertEqual(normalizar_whatsapp('6332151234'), '(63) 3215-1234')
+        self.assertEqual(normalizar_whatsapp('  '), '')
+
+    def test_recusa_numero_sem_ddd_ou_incompleto(self):
+        for valor in ('99999-1234', '063999991234', '123'):
+            with self.assertRaises(dj_forms.ValidationError, msg=valor):
+                normalizar_whatsapp(valor)
+
+    def test_link_do_whatsapp(self):
+        self.assertEqual(UserProfile(whatsapp='(63) 99999-1234').whatsapp_link(), 'https://wa.me/5563999991234')
+        self.assertEqual(UserProfile().whatsapp_link(), '')
+
+
+class MunicipiosTests(SimpleTestCase):
+    def test_lista_os_139_municipios_e_fora_do_tocantins(self):
+        escolhas = municipios.escolhas()
+        self.assertEqual(len(escolhas), 140)
+        self.assertEqual(escolhas[0], (municipios.FORA_DO_TOCANTINS, 'Fora do Tocantins'))
+        self.assertEqual(municipios.nome('1721000'), 'Palmas')
+        self.assertEqual(municipios.nome(''), '')
+
+
+class OnboardingFormTests(SimpleTestCase):
+    PALMAS = '1721000'
+
+    def dados(self, **extra):
+        dados = {
+            'nome': '  Maria   da Silva ',
+            'whatsapp': '63999991234',
+            'municipio': self.PALMAS,
+            'profissao': UserProfile.PROFISSAO_ENGENHEIRO_AGRONOMO,
+            'vinculo': UserProfile.VINCULO_AUTONOMO,
+            'objetivos': [UserProfile.OBJETIVO_DUE_DILIGENCE, UserProfile.OBJETIVO_CREDITO_RURAL],
+        }
+        dados.update(extra)
+        return dados
+
+    def form(self, **extra):
+        return OnboardingForm(self.dados(**extra), instance=UserProfile())
+
+    def test_respostas_validas_sao_gravadas_limpas(self):
+        form = self.form(aceita_contato='on', volume_mensal='6_20', origem='instagram')
+        self.assertTrue(form.is_valid(), form.errors)
+        perfil = form.save(commit=False)
+        self.assertEqual(perfil.nome, 'Maria da Silva')
+        self.assertEqual(perfil.whatsapp, '(63) 99999-1234')
+        self.assertEqual(perfil.objetivos, ['due_diligence', 'credito_rural'])
+        self.assertTrue(perfil.aceita_contato)
+        self.assertEqual(perfil.municipio_exibicao(), 'Palmas')
+        self.assertEqual(perfil.objetivo_exibicao(), 'Compra e venda de imóvel (due diligence), Crédito rural')
+
+    def test_opcionais_podem_ficar_em_branco(self):
+        form = self.form(whatsapp='', volume_mensal='', origem='')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertFalse(form.save(commit=False).aceita_contato)
+
+    def test_obrigatorios(self):
+        form = OnboardingForm({}, instance=UserProfile())
+        self.assertFalse(form.is_valid())
+        self.assertEqual(set(form.errors), {'nome', 'municipio', 'profissao', 'vinculo', 'objetivos'})
+
+    def test_outro_exige_o_texto(self):
+        form = self.form(objetivos=['outro'], profissao='outro', origem='outro')
+        self.assertFalse(form.is_valid())
+        self.assertEqual(set(form.errors), {'objetivo_outro', 'profissao_outro', 'origem_outro'})
+
+    def test_textos_de_outro_e_empresa_somem_quando_nao_se_aplicam(self):
+        form = self.form(objetivo_outro='x', profissao_outro='y', origem_outro='z', empresa='Fazenda')
+        self.assertTrue(form.is_valid(), form.errors)
+        perfil = form.save(commit=False)
+        self.assertEqual((perfil.objetivo_outro, perfil.profissao_outro, perfil.origem_outro, perfil.empresa), ('', '', '', ''))
+
+        form = self.form(vinculo=UserProfile.VINCULO_BANCO, empresa=' Banco da Amazônia ')
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save(commit=False).empresa, 'Banco da Amazônia')
+
+    def test_municipio_e_vinculo_so_aceitam_as_opcoes(self):
+        form = self.form(municipio='9999999', vinculo='')
+        self.assertFalse(form.is_valid())
+        self.assertIn('municipio', form.errors)
+        self.assertIn('vinculo', form.errors)
+
+    def test_objetivo_do_questionario_antigo_aparece_mas_nao_volta_marcado(self):
+        perfil = UserProfile(objetivos=['analisar_propriedades'])
+        self.assertEqual(perfil.objetivo_exibicao(), 'Analisar propriedades')
+        self.assertEqual(OnboardingForm(instance=perfil).initial['objetivos'], [])
+
+    def test_tela_renderiza_todas_as_perguntas(self):
+        from django.template.loader import render_to_string
+        request = RequestFactory().get('/auth/onboarding/', HTTP_HOST='127.0.0.1')
+        request.user = usuario()
+        html = render_to_string('authentication/onboarding.html', {
+            'form': OnboardingForm(instance=UserProfile()), 'next': '',
+            'vinculos_com_empresa': json.dumps(UserProfile.VINCULOS_COM_EMPRESA),
+        }, request=request)
+        for nome in ('nome', 'whatsapp', 'municipio', 'profissao', 'vinculo', 'empresa',
+                     'volume_mensal', 'objetivos', 'origem', 'aceita_contato'):
+            self.assertIn(f'name="{nome}"', html, nome)
+        self.assertIn('Palmas', html)
+
+
+class MigracaoQuestionarioTests(SimpleTestCase):
+    def test_copia_o_objetivo_antigo_para_a_lista(self):
+        migracao = importlib.import_module('authentication.migrations.0003_questionario_ampliado')
+        modelo = MagicMock()
+        modelo.objects.exclude.return_value.only.return_value = [SimpleNamespace(pk=7, objetivo='estudar')]
+        apps = Mock(get_model=Mock(return_value=modelo))
+        migracao.copiar_objetivo(apps, None)
+        modelo.objects.exclude.assert_called_once_with(objetivo='')
+        modelo.objects.filter.assert_called_once_with(pk=7)
+        modelo.objects.filter.return_value.update.assert_called_once_with(objetivos=['estudar'])

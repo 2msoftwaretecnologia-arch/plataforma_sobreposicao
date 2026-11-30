@@ -212,6 +212,7 @@ button.btn.btn-outline-green { border: 1.5px solid rgba(43, 90, 56, 0.35); }
 .auth-form input[type="text"],
 .auth-form input[type="password"],
 .auth-form input[type="email"],
+.auth-form input[type="tel"],
 .auth-form select {
   width: 100%;
   padding: 12px 14px;
@@ -366,6 +367,62 @@ button.btn.btn-outline-green { border: 1.5px solid rgba(43, 90, 56, 0.35); }
   outline-offset: 2px;
 }
 
+.auth-form [hidden] {
+  display: none !important;
+}
+
+.auth-form .form-section {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--green-900);
+  margin: 30px 0 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--cream-200);
+}
+
+.auth-form .form-section:first-of-type {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.auth-form .form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.auth-form label .optional {
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink-500);
+  margin-left: 4px;
+}
+
+/* Caixa de consentimento: texto normal, não rótulo em caixa alta. */
+.auth-form label.check-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 500;
+  font-size: 13.5px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-600);
+  cursor: pointer;
+}
+
+.auth-form label.check-line input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  accent-color: var(--green-600);
+}
+
 .auth-progress {
   display: flex;
   gap: 6px;
@@ -433,7 +490,12 @@ button.btn.btn-outline-green { border: 1.5px solid rgba(43, 90, 56, 0.35); }
   .auth-card {
     padding: 28px 22px;
   }
-  .option-grid {
+  .option-grid,
+  .auth-form .form-row {
     grid-template-columns: 1fr;
+    gap: 0 10px;
+  }
+  .option-grid {
+    gap: 10px;
   }
 }
