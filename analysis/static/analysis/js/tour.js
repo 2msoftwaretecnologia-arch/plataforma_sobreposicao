@@ -140,7 +140,7 @@
         centro: true,
         inicio: true,
         icone: 'bussola',
-        titulo: 'Bem-vindo ao TerraView Tocantins',
+        titulo: 'Bem-vindo ao TerraView',
         texto: '<p>Em cerca de um minuto, mostramos o essencial: como achar um lugar, ver imagens de satélite, desenhar no mapa e <strong>analisar uma propriedade</strong>.</p>' +
             '<p>Você pode rever este tour quando quiser pelo <strong>Como usar</strong>, no alto da tela.</p>'
     };

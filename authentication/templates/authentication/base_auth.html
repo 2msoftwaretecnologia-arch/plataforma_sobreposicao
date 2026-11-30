@@ -16,7 +16,7 @@ sem eles o formulário fica centralizado),
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}TerraView Tocantins{% endblock %}</title>
+    <title>{% block title %}TerraView{% endblock %}</title>
     <link rel="icon" type="image/svg+xml" href="{% static 'analysis/images/icon_page.svg' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -46,7 +46,7 @@ sem eles o formulário fica centralizado),
                 <a href="{% url 'landing' %}" class="brand">
                     <div class="brand-mark"><svg class="ico"><use href="#i-wheat"/></svg></div>
                     <div>
-                        <div class="brand-title">TerraView Tocantins</div>
+                        <div class="brand-title">TerraView</div>
                         <div class="brand-subtitle">Geoanálise rural inteligente</div>
                     </div>
                 </a>
@@ -91,7 +91,7 @@ sem eles o formulário fica centralizado),
 
     <footer class="site-footer">
         <div class="container">
-            TerraView Tocantins &copy; {% now "Y" %} &mdash; Análise geoambiental e fundiária para imóveis rurais no Tocantins.
+            TerraView &copy; {% now "Y" %} &mdash; Análise geoambiental e fundiária para imóveis rurais.
             <a href="{% url 'landing' %}" class="auth-footer-link">Conheça a plataforma</a>
             &middot;
             <a href="{% url 'termos_de_uso' %}" class="auth-footer-link">Termos de uso</a>

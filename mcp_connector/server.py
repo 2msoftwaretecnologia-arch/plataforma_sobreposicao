@@ -50,7 +50,7 @@ from .schemas import (
 logger = logging.getLogger(__name__)
 
 INSTRUCTIONS = (
-    'Análise de sobreposição de imóveis rurais do Tocantins (TerraView Tocantins), em nome do usuário '
+    'Análise de sobreposição de imóveis rurais do Tocantins (TerraView), em nome do usuário '
     'conectado. A área pode vir pelo número do CAR (analisar_car), por coordenadas digitadas '
     '(analisar_coordenadas: 1 ponto acha o imóvel do SICAR que o contém; 3 ou mais vértices formam o '
     'polígono), pelo conteúdo de um KML, GeoJSON ou WKT (analisar_geometria; para um arquivo de texto anexado '
@@ -196,7 +196,7 @@ def build_server():
     base_url = settings.MCP_PUBLIC_BASE_URL
     resource_url = settings.MCP_RESOURCE_URL
     server = FastMCP(
-        'TerraView Tocantins',
+        'TerraView',
         instructions=INSTRUCTIONS,
         token_verifier=PlatformTokenVerifier(),
         auth=AuthSettings(

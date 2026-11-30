@@ -199,14 +199,14 @@ def build_pdf(report, title, map_png=None, map_fonte=None, map_error=None):
         canvas.saveState()
         canvas.setFont('Helvetica', 7.5)
         canvas.setFillColor(colors.HexColor('#666666'))
-        canvas.drawString(MARGIN, 1 * cm, _text(f'TerraView Tocantins · análise nº {report["analise_id"]} · '
+        canvas.drawString(MARGIN, 1 * cm, _text(f'TerraView · análise nº {report["analise_id"]} · '
                                                 f'gerado em {generated}'))
         canvas.drawRightString(A4[0] - MARGIN, 1 * cm, f'Página {doc.page}')
         canvas.restoreState()
 
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=MARGIN, rightMargin=MARGIN, topMargin=MARGIN,
                             bottomMargin=1.6 * cm, title=_text(f'Relatório de sobreposição — {title}'),
-                            author='TerraView Tocantins')
+                            author='TerraView')
     story = [
         Paragraph(_text('Relatório de sobreposição'), TITLE),
         Paragraph(_text(title), SUBTITLE),

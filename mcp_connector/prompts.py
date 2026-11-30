@@ -11,7 +11,7 @@ from pydantic import Field
 Area = Annotated[str, Field(description='Número do CAR, código da parcela do SIGEF ou número da análise (analise_id).')]
 
 COMMON = (
-    'Use o conector TerraView Tocantins. Área: {area}. Se for só um número, é o analise_id de uma análise já feita; '
+    'Use o conector TerraView. Área: {area}. Se for só um número, é o analise_id de uma análise já feita; '
     'se começar com "TO-", é um CAR (analisar_car); senão, o código de uma parcela do SIGEF '
     '(analisar_parcela_sigef). A plataforma reaproveita sozinha uma análise recente da mesma área.\n\n'
     'Regras: use só o que as ferramentas devolverem, sem inventar dados; itens com "residual": true são '

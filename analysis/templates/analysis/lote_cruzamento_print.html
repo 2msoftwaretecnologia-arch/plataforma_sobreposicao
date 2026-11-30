@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if um_car %}{{ cars.0.item.extra.name|default:cars.0.item.car_number }}{% else %}Relatório do lote{% endif %} | TerraView Tocantins</title>
+    <title>{% if um_car %}{{ cars.0.item.extra.name|default:cars.0.item.car_number }}{% else %}Relatório do lote{% endif %} | TerraView</title>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style>
         @page { size:A4; margin:14mm 12mm; }
@@ -58,7 +58,7 @@
     {% if not um_car %}
     <!-- ===== Capa ===== -->
     <div class="folha quebra">
-        <div class="topo"><span>TerraView Tocantins · Cruzamento em lote</span><span>Gerado em {% now "d/m/Y H:i" %}</span></div>
+        <div class="topo"><span>TerraView · Cruzamento em lote</span><span>Gerado em {% now "d/m/Y H:i" %}</span></div>
         <p class="eyebrow">Relatório de sobreposições</p>
         <h1>{% if labels.kind == 'sigef' %}{{ totais.cars }} parcelas do SIGEF cruzadas{% else %}{{ totais.cars }} imóveis do CAR cruzados{% endif %} com as bases de dados</h1>
         <p style="color:#4b5563">{{ batch.title|default:"Localizações" }} · lote criado em {{ batch.created_at|date:"d/m/Y H:i" }}{% if nivel == 'alertas' %} · só {{ labels.noun_pl }} com alerta{% endif %}</p>
@@ -89,7 +89,7 @@
     <!-- ===== Um CAR por página ===== -->
     {% for c in cars %}
     <div class="folha{% if not forloop.last %} quebra{% endif %}">
-        <div class="topo"><span>TerraView Tocantins · Relatório de sobreposições d{{ labels.o }} {{ labels.noun }}</span><span>{% if not um_car %}{{ forloop.counter }} / {{ cars|length }}{% else %}{% now "d/m/Y H:i" %}{% endif %}</span></div>
+        <div class="topo"><span>TerraView · Relatório de sobreposições d{{ labels.o }} {{ labels.noun }}</span><span>{% if not um_car %}{{ forloop.counter }} / {{ cars|length }}{% else %}{% now "d/m/Y H:i" %}{% endif %}</span></div>
         <p class="eyebrow">{{ labels.item_title }}</p>
         {% if labels.kind == 'sigef' %}<h1 style="font-size:17px">{{ c.item.extra.name|default:"Parcela" }}</h1>{% endif %}
         <h2>{{ c.item.car_number }}</h2>
