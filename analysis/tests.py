@@ -1295,3 +1295,35 @@ class CoordinatesInputTests(SimpleTestCase):
         ]:
             with self.assertRaisesRegex(CoordinatesInputError, msg):
                 self._parse(text)
+
+
+class ReportApaSemUnidadeTests(SimpleTestCase):
+    def test_apa_sem_unidade_salva_antes_nao_entra_no_relatorio(self):
+        from analysis.services.view_services import report_service
+
+        data = {'resultado': {'tamanho_area': 100.0, 'resultados_por_base': [{
+            'nome_base': 'Base de Dados de APAs',
+            'areas_encontradas': [
+                {'unidade': 'sem unidade', 'classe': 'sem unidade', 'area': 60.0, 'item_info': 'APA: sem unidade'},
+                {'item_info': 'APA: sem unidade | Classe: sem unidade', 'area': 10.0},
+                {'unidade': 'APA Ilha do Bananal/Cantão', 'classe': 'APA instalada', 'area': 30.0,
+                 'item_info': 'APA: APA Ilha do Bananal/Cantão'},
+            ],
+        }]}}
+        with patch.object(report_service, 'comparar_uso_solo', return_value=None):
+            ctx = report_service.build_report_context(data)
+        base = data['resultado']['resultados_por_base'][0]
+        self.assertEqual([i['area'] for i in base['areas_encontradas']], [30.0])
+        self.assertEqual(base['total_area'], 30.0)
+        self.assertIsNotNone(ctx)
+
+    def test_so_sem_unidade_vira_base_sem_ocorrencia(self):
+        from analysis.services.view_services import report_service
+
+        data = {'resultado': {'tamanho_area': 100.0, 'resultados_por_base': [{
+            'nome_base': 'Base de Dados de APAs',
+            'areas_encontradas': [{'unidade': 'sem unidade', 'classe': 'sem unidade', 'area': 100.0}],
+        }]}}
+        with patch.object(report_service, 'comparar_uso_solo', return_value=None):
+            report_service.build_report_context(data)
+        self.assertEqual(data['resultado']['resultados_por_base'][0]['areas_encontradas'], [])

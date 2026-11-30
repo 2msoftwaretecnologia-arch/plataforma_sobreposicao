@@ -494,6 +494,14 @@ def _mapas_uso_solo(propriedade_gj, uso_solo):
     }
 
 
+def _apa_sem_unidade(item):
+    valores = (item.get('unidade'), item.get('classe'))
+    if any((v or '').strip().lower() == 'sem unidade' for v in valores):
+        return True
+    # Se as colunas foram desligadas no painel, sobra só o texto descritivo.
+    return (item.get('item_info') or '').lower().startswith('apa: sem unidade')
+
+
 def build_report_context(data):
     """Enriquece `data` (resultado da análise) com tudo que o relatório precisa."""
     resultado = data.get('resultado') or {}
@@ -511,6 +519,13 @@ def build_report_context(data):
             base['areas_encontradas'] = [
                 item for item in base.get('areas_encontradas') or []
                 if not any(p in (item.get('item_info') or '').lower() for p in ('água', 'agua'))
+            ]
+        # APA "sem unidade" é o resto do estado, fora de qualquer unidade. A
+        # análise já não a devolve; isto cobre resultados salvos antes disso.
+        if base.get('nome_base') == 'Base de Dados de APAs':
+            base['areas_encontradas'] = [
+                item for item in base.get('areas_encontradas') or []
+                if not _apa_sem_unidade(item)
             ]
         areas = base.get('areas_encontradas') or []
         base['areas_relevantes'] = [i for i in areas if _to_float(i.get('area')) >= limite]
