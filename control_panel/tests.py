@@ -182,3 +182,35 @@ class SearchStatsTests(SimpleTestCase):
         self.assertEqual(heat['rows'][5]['cells'][12]['level'], 2)
         self.assertEqual(heat['resumo'][0]['value'], 'Qui')
         self.assertEqual(heat['resumo'][2]['value'], '25%')
+
+
+class BaseStatsTests(SimpleTestCase):
+    def test_freshness_por_idade(self):
+        from datetime import datetime, timedelta, timezone as tz
+        from .base_stats import freshness
+        now = datetime(2026, 11, 30, 12, tzinfo=tz.utc)
+        self.assertEqual(freshness(None, now)[0], 'desconhecida')
+        self.assertEqual(freshness(now - timedelta(days=2), now)[0], 'recente')
+        self.assertEqual(freshness(now - timedelta(days=20), now)[0], 'ok')
+        self.assertEqual(freshness(now - timedelta(days=90), now)[0], 'antiga')
+        self.assertEqual(freshness(now - timedelta(days=400), now)[0], 'velha')
+
+    def test_dashboard_agrupa_outras_e_conta_situacao(self):
+        from .base_stats import dashboard
+        bases = [
+            {'nome_curto': f'B{i}', 'tamanho_bytes': (10 - i) * 1000, 'total_registros': 10 - i,
+             'status_code': 'ok' if i < 7 else ('pendente' if i == 7 else 'vazio'),
+             'restrita': i == 0, 'fonte_api': 'x' if i < 3 else None,
+             'frescor': 'recente' if i < 2 else 'desconhecida', 'conflito_n': i}
+            for i in range(9)
+        ]
+        stats = dashboard(bases, 50)
+        self.assertEqual((stats['com_dados'], stats['pendentes'], stats['vazias']), (7, 1, 1))
+        self.assertEqual((stats['restritas'], stats['abertas']), (1, 8))
+        self.assertEqual((stats['api'], stats['arquivo']), (3, 6))
+        self.assertEqual(stats['recentes'], 2)
+        labels = [s['label'] for s in stats['espaco_donut']['slices']]
+        self.assertEqual(labels[:6], ['B0', 'B1', 'B2', 'B3', 'B4', 'B5'])
+        self.assertEqual(labels[-1], 'Outras 3 bases')
+        self.assertEqual([b['nome_curto'] for b in stats['conflito_rank']][:2], ['B8', 'B7'])
+        self.assertNotIn('B0', [b['nome_curto'] for b in stats['conflito_rank']])

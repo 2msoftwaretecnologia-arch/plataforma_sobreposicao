@@ -18,7 +18,7 @@ from analysis.services.view_services.result_map_formatter import format_data_map
 from kernel.utils import cached_model_count, reset_db
 
 from . import storage_charts as charts
-from . import search_stats, user_stats, utils
+from . import base_stats, search_stats, user_stats, utils
 from .bases_config import BASES_CONFIG, get_bases_config, get_toggleable_fields
 from .column_toggle_service import get_active_map_for_layer, set_field_active
 from .layer_registry import LAYER_REGISTRY
@@ -261,6 +261,7 @@ def _file_info(file_mgmt, field_name):
         return file_field.name.rsplit('/', 1)[-1], None
 
 
+@_horario_de_brasilia
 def bases_dados_view(request):
     from .models import LayerAccessPolicy
     policies = {p.modelo: p for p in LayerAccessPolicy.objects.prefetch_related('grupos')}
@@ -276,7 +277,7 @@ def bases_dados_view(request):
 
         if base['total_registros'] > 0:
             base['status_code'] = 'ok'
-            base['status_label'] = f"{base['total_registros']} registros importados"
+            base['status_label'] = f"{base['total_registros']:,} registros importados".replace(',', '.')
         elif base.get('fonte_api'):
             base['status_code'] = 'pendente'
             base['status_label'] = "Sem dados — clique em Processar para buscar na API"
@@ -296,15 +297,24 @@ def bases_dados_view(request):
             for coluna in base['colunas_extraidas']
         ]
         base['tem_colunas_togglable'] = len(campos_saida) > 0
+        base['nome_curto'] = search_stats.short_base(base['nome_base'])
+        base['grupos_nomes'] = [g.name for g in groups if g.pk in base['access_group_ids']]
 
+    buscas_consideradas = base_stats.enrich(bases, timezone.now())
     context = {
         'grupos_acesso': groups,
         'active_nav': 'bases_dados',
         'bases': bases,
         'total_bases': len(bases),
         'total_colunas': sum(b['total_colunas'] for b in bases),
+        'stats': base_stats.dashboard(bases, buscas_consideradas),
     }
     return render(request, 'control_panel/bases_dados.html', context)
+
+
+def _voltar_para_base(modelo):
+    """Volta para Bases de Dados com a base `modelo` aberta (ver bases.js)."""
+    return redirect(reverse('control_panel:bases_dados') + f'#base-{modelo}')
 
 
 @require_POST
@@ -314,15 +324,15 @@ def base_upload_view(request, modelo):
     arquivo = request.FILES.get('arquivo')
     if not arquivo:
         messages.error(request, "Nenhum arquivo selecionado.")
-        return redirect('control_panel:bases_dados')
+        return _voltar_para_base(modelo)
     if not arquivo.name.lower().endswith(('.zip', '.gpkg')):
         messages.error(request, "O arquivo precisa ser um .zip contendo o shapefile (.shp, .dbf, .shx, ...) ou um GeoPackage (.gpkg).")
-        return redirect('control_panel:bases_dados')
+        return _voltar_para_base(modelo)
 
     file_mgmt = utils.get_file_management()
     if file_mgmt is None:
         messages.error(request, "Nenhum registro de Gerenciamento de Arquivos existe ainda. Crie um em /admin/ primeiro.")
-        return redirect('control_panel:bases_dados')
+        return _voltar_para_base(modelo)
 
     setattr(file_mgmt, base_cfg['arquivo_upload'], arquivo)
     file_mgmt.save()
@@ -330,7 +340,7 @@ def base_upload_view(request, modelo):
         request,
         f"Arquivo enviado para \"{base_cfg['nome_base']}\". Clique em \"Processar\" para importar os dados."
     )
-    return redirect('control_panel:bases_dados')
+    return _voltar_para_base(modelo)
 
 
 @require_POST
@@ -344,7 +354,7 @@ def base_processar_view(request, modelo):
         "Atualize esta página em alguns instantes para ver o resultado."
     )
 
-    return redirect('control_panel:bases_dados')
+    return _voltar_para_base(modelo)
 
 
 @require_POST
@@ -358,7 +368,7 @@ def base_toggle_fields_view(request, modelo):
         set_field_active(modelo, campo, ativo)
 
     messages.success(request, f"Colunas do resultado da análise atualizadas para \"{base_cfg['nome_base']}\".")
-    return redirect('control_panel:bases_dados')
+    return _voltar_para_base(modelo)
 
 
 @require_POST
@@ -377,7 +387,7 @@ def base_excluir_view(request, modelo):
         request,
         f"\"{base_cfg['nome_base']}\" excluída: arquivo removido e todos os registros apagados da tabela."
     )
-    return redirect('control_panel:bases_dados')
+    return _voltar_para_base(modelo)
 
 
 @require_POST
@@ -397,7 +407,7 @@ def base_acesso_view(request, modelo):
     policy.save()
     policy.grupos.set(groups)
     messages.success(request, 'Acesso à base atualizado. Base restrita sem grupos fica disponível somente aos administradores.')
-    return redirect('control_panel:bases_dados')
+    return _voltar_para_base(modelo)
 
 
 @require_POST

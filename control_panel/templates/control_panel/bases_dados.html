@@ -1,168 +1,344 @@
 {% extends 'control_panel/base_dashboard.html' %}
+{% load static l10n %}
 
 {% block title %}Bases de Dados — Painel Administrativo{% endblock %}
 
-{% block body_class %}access-management-page{% endblock %}
+{% block body_class %}viz-page bases-page access-management-page{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <div><span class="access-eyebrow">DADOS E PERMISSÕES</span><h1>Bases de Dados</h1><p class="access-page-description">Organize suas bases e defina quem pode consultar cada uma.</p></div>
+<link rel="stylesheet" href="{% static 'control_panel/css/charts.css' %}">
+
+<div class="st-header">
+    <div>
+        <h1>Bases de Dados</h1>
+        <p class="st-subtitle">
+            <strong>{{ stats.total }}</strong> camadas usadas na análise de sobreposição
+            · {{ stats.api }} direto de API e {{ stats.arquivo }} de arquivo SHP/GPKG
+        </p>
+    </div>
+    <a href="#catalogo" class="st-refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        Ver catálogo
+    </a>
 </div>
 
-<div class="cards-row">
-    <div class="card">
-        <span class="card-label">Total de bases cadastradas</span>
-        <span class="card-value">{{ total_bases }}</span>
-    </div>
-    <div class="card">
-        <span class="card-label">Total de colunas extraídas (todas as bases)</span>
-        <span class="card-value">{{ total_colunas }}</span>
-    </div>
-</div>
-
-<p class="bd-intro">
-    Cada base abaixo corresponde a um shapefile (SHP) importado para o banco de dados.
-    Ao abrir uma base, veja quais colunas do SHP original são efetivamente lidas pela
-    análise de sobreposição, e quais campos são calculados automaticamente (não vêm do arquivo).
-</p>
-
-<div class="bd-list">
-    {% for base in bases %}
-    <details class="card bd-card">
-        <summary class="bd-summary">
-            <span class="bd-color-dot" style="background: {{ base.cor }};"></span>
-            <span class="bd-nome">{{ base.nome_base }}</span>
-            <span class="access-badge {% if base.restrita %}access-badge-restricted{% else %}access-badge-open{% endif %}"><span class="access-dot" aria-hidden="true"></span>{% if base.restrita %}Acesso restrito{% else %}Acesso aberto{% endif %}</span>
-            <span class="bd-status-badge bd-status-{{ base.status_code }}">{{ base.status_label }}</span>
-            <span class="bd-count-badge">{{ base.total_colunas }} coluna{{ base.total_colunas|pluralize }} extraída{{ base.total_colunas|pluralize }}</span>
-        </summary>
-
-        <div class="bd-body">
-            <form method="post" action="{% url 'control_panel:base_acesso' base.modelo %}" class="access-policy">
-                {% csrf_token %}
-                <div class="access-policy-heading">
-                    <span class="access-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3 4 6v6c0 4 5 7 8 9 3-2 8-5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg></span>
-                    <div><span class="access-eyebrow">PERMISSÕES DA BASE</span><h3>Quem pode acessar?</h3><p>Controle a consulta aos dados e aos cruzamentos desta base.</p></div>
-                </div>
-                <label class="access-switch-row">
-                    <span><strong>Restringir esta base</strong><span class="access-help">Ative para permitir apenas grupos autorizados.</span></span>
-                    <span class="access-switch"><input type="checkbox" name="restrita" value="1" {% if base.restrita %}checked{% endif %}><span class="access-switch-track" aria-hidden="true"></span></span>
-                </label>
-                <fieldset class="access-group-fieldset">
-                    <legend>Grupos autorizados</legend>
-                    <p class="access-help">Selecione um ou mais grupos que poderão consultar esta base.</p>
-                    <div class="access-options">
-                    {% for grupo in grupos_acesso %}
-                        <label class="access-option"><input type="checkbox" name="grupos" value="{{ grupo.pk }}" {% if grupo.pk in base.access_group_ids %}checked{% endif %}><span>{{ grupo.name }}</span><span class="access-option-check" aria-hidden="true">✓</span></label>
-                    {% empty %}<p class="access-empty">Nenhum grupo criado. <a href="{% url 'control_panel:usuarios' %}">Criar grupo em Usuários</a></p>{% endfor %}
-                    </div>
-                </fieldset>
-                <div class="access-policy-footer">
-                    <p class="access-state access-state-open"><span class="access-dot" aria-hidden="true"></span>Disponível para todos os usuários da plataforma.</p>
-                    <p class="access-state access-state-restricted"><span class="access-dot" aria-hidden="true"></span>Somente grupos selecionados e administradores. Sem seleção, apenas administradores.</p>
-                    <button type="submit" class="access-button">Salvar acesso <span aria-hidden="true">→</span></button>
-                </div>
-            </form>
-            <div class="bd-meta">
-                <span><strong>Modelo:</strong> {{ base.modelo }}</span>
-                <span><strong>Tabela no banco:</strong> {{ base.tabela }}</span>
-                {% if base.fonte_api %}
-                <span><strong>Fonte:</strong> {{ base.fonte_api }}</span>
-                {% else %}
-                <span><strong>Upload do SHP:</strong> {{ base.arquivo_upload }}</span>
-                {% endif %}
+{# ---------- Indicadores ---------- #}
+<div class="us-kpis">
+    <section class="st-card st-kpi us-kpi-ring">
+        <span class="st-kpi-label">Bases com dados</span>
+        <div class="us-kpi-row">
+            <div>
+                <span class="st-kpi-value">{{ stats.com_dados }}<small class="sx-unit"> / {{ stats.total }}</small></span>
+                <span class="st-kpi-foot">{% if stats.pendentes %}{{ stats.pendentes }} aguardando processamento{% else %}nenhuma pendente{% endif %}</span>
             </div>
-
-            <div class="bd-manage">
-                <div class="bd-manage-status">
-                    {% if base.fonte_api %}
-                    <span>Os dados vêm direto da API, sem arquivo. Processar busca a versão mais recente publicada.</span>
-                    {% elif base.arquivo_nome %}
-                    <span>Arquivo atual: <code>{{ base.arquivo_nome }}</code>{% if base.arquivo_tamanho %} ({{ base.arquivo_tamanho }}){% endif %}</span>
-                    {% else %}
-                    <span class="empty-state">Nenhum arquivo enviado ainda.</span>
-                    {% endif %}
-                </div>
-
-                <div class="bd-manage-actions">
-                    {% if not base.fonte_api %}
-                    <form class="bd-upload-form" method="post" action="{% url 'control_panel:base_upload' base.modelo %}" enctype="multipart/form-data">
-                        {% csrf_token %}
-                        <input type="file" name="arquivo" accept=".zip,.gpkg" required>
-                        <button type="submit" class="btn-refresh">Enviar SHP (.zip) ou GPKG</button>
-                    </form>
-                    {% endif %}
-
-                    <form method="post" action="{% url 'control_panel:base_processar' base.modelo %}">
-                        {% csrf_token %}
-                        <button type="submit" class="btn-processar" {% if not base.arquivo_nome and not base.fonte_api %}disabled title="Envie um arquivo antes de processar"{% endif %}>
-                            Processar / Reimportar
-                        </button>
-                    </form>
-
-                    <form method="post" action="{% url 'control_panel:base_excluir' base.modelo %}"
-                          onsubmit="return confirm('Isso vai apagar TODOS os registros de {{ base.nome_base|escapejs }} e remover o arquivo enviado. Essa ação não pode ser desfeita. Continuar?');">
-                        {% csrf_token %}
-                        <button type="submit" class="btn-excluir">Excluir camada</button>
-                    </form>
-                </div>
-                <p class="bd-manage-hint">Processar substitui todos os registros atuais desta base pelos dados {% if base.fonte_api %}da API{% else %}do arquivo enviado{% endif %}. Para bases grandes isso pode levar alguns minutos — aguarde a página recarregar.</p>
-            </div>
-
-            {% if base.colunas_extraidas %}
-            <form method="post" action="{% url 'control_panel:base_toggle_fields' base.modelo %}">
-                {% csrf_token %}
-                <div class="table-scroll">
-                    <table class="users-table bd-columns-table">
-                        <thead>
-                            <tr>
-                                <th>Coluna original do SHP</th>
-                                <th>Campo no sistema</th>
-                                <th>O que representa</th>
-                                <th>No resultado da análise</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for coluna in base.colunas_extraidas %}
-                            <tr>
-                                <td><code>{{ coluna.coluna_bd }}</code></td>
-                                <td><code>{{ coluna.campo }}</code></td>
-                                <td>{{ coluna.rotulo }}</td>
-                                <td>
-                                    {% if coluna.saida %}
-                                    <label class="bd-toggle">
-                                        <input type="checkbox" name="campo_{{ coluna.saida }}" {% if coluna.ativo %}checked{% endif %}>
-                                        Incluir
-                                    </label>
-                                    {% else %}
-                                    <span class="bd-toggle-fixed" title="Esse valor só aparece dentro do texto descritivo (item_info), não como campo separado — não pode ser desligado individualmente.">Sempre no texto descritivo</span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% if base.tem_colunas_togglable %}
-                <button type="submit" class="btn-processar bd-save-columns">Salvar colunas do resultado</button>
-                {% endif %}
-            </form>
-            {% else %}
-            <p class="empty-state">Nenhuma coluna do SHP é extraída para esta base — apenas a geometria é usada.</p>
-            {% endif %}
-
-            {% if base.campos_calculados %}
-            <div class="bd-calculados">
-                <span class="bd-calculados-label">Campos calculados automaticamente (não vêm do SHP):</span>
-                <div class="bd-tags">
-                    {% for campo in base.campos_calculados %}
-                    <span class="field-tag">{{ campo }}</span>
-                    {% endfor %}
-                </div>
-            </div>
-            {% endif %}
+            <span class="us-ring" style="--p: {{ stats.com_dados_css }}; --ring: var(--series-3)" aria-label="{{ stats.com_dados_pct }} com dados"><span>{{ stats.com_dados_pct }}</span></span>
         </div>
-    </details>
-    {% endfor %}
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Registros no total</span>
+        <span class="st-kpi-value">{{ stats.registros }}</span>
+        <span class="st-kpi-foot">{{ stats.registros_exato }} feições geográficas</span>
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Espaço no banco</span>
+        <span class="st-kpi-value">{{ stats.espaco }}</span>
+        <span class="st-kpi-foot">tabelas, índices e geometrias</span>
+    </section>
+
+    <section class="st-card st-kpi us-kpi-ring">
+        <span class="st-kpi-label">Atualizadas no último mês</span>
+        <div class="us-kpi-row">
+            <div>
+                <span class="st-kpi-value">{{ stats.recentes }}<small class="sx-unit"> / {{ stats.total }}</small></span>
+                <span class="st-kpi-foot">pela data da última importação</span>
+            </div>
+            <span class="us-ring" style="--p: {{ stats.recentes_css }}; --ring: var(--series-1)" aria-label="{{ stats.recentes_pct }} atualizadas"><span>{{ stats.recentes_pct }}</span></span>
+        </div>
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Acesso</span>
+        <span class="st-kpi-value">{{ stats.abertas }} <small class="sx-unit">abertas</small></span>
+        <span class="st-kpi-foot">{% if stats.restritas %}{{ stats.restritas }} restrita{{ stats.restritas|pluralize }} a grupos{% else %}nenhuma restrita{% endif %}</span>
+    </section>
 </div>
+
+<div class="st-grid db-grid-2">
+    <section class="st-card">
+        <div class="st-card-head"><h2>Quem ocupa mais espaço</h2><span class="st-card-note">Tamanho de cada tabela no banco</span></div>
+        {% if stats.espaco_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.espaco_donut center_value=stats.espaco center_label="no total" donut_id="donut-espaco" %}
+        {% else %}<p class="st-empty">Nenhuma tabela com dados.</p>{% endif %}
+    </section>
+    <section class="st-card">
+        <div class="st-card-head"><h2>Quem tem mais registros</h2><span class="st-card-note">Feições importadas</span></div>
+        {% if stats.registros_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.registros_donut center_value=stats.registros center_label="registros" donut_id="donut-registros" %}
+        {% else %}<p class="st-empty">Nenhuma base com registros.</p>{% endif %}
+    </section>
+</div>
+
+<div class="us-donuts">
+    <section class="st-card">
+        <div class="st-card-head"><h2>Atualização das bases</h2></div>
+        {% include 'control_panel/partials/storage_donut.html' with donut=stats.frescor_donut center_value=stats.recentes_pct center_label="no último mês" donut_id="donut-frescor" %}
+    </section>
+    <section class="st-card">
+        <div class="st-card-head"><h2>Situação</h2></div>
+        {% include 'control_panel/partials/storage_donut.html' with donut=stats.situacao_donut center_value=stats.com_dados_pct center_label="com dados" donut_id="donut-situacao" %}
+    </section>
+    <section class="st-card">
+        <div class="st-card-head"><h2>Mais conflitos nas buscas</h2><span class="st-card-note">{{ stats.buscas_consideradas }} buscas</span></div>
+        {% if stats.conflito_rank %}
+        <ol class="sx-rank db-conflict-rank">
+            {% for b in stats.conflito_rank %}
+            <li>
+                <span class="us-rank">{{ forloop.counter }}</span>
+                <span class="sx-rank-name"><i class="db-swatch" style="background: {{ b.cor }}"></i>{{ b.nome_curto }}</span>
+                <span class="sx-rank-num"><strong>{{ b.conflito_pct }}</strong><small>das buscas</small></span>
+                <span class="us-ring us-ring-sm" style="--p: {{ b.conflito_css }}; --ring: {{ b.cor }}" aria-hidden="true"></span>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+        <p class="st-empty">Abra a tela de Buscas para calcular quais bases mais apontam conflito.</p>
+        {% endif %}
+    </section>
+</div>
+
+{# ---------- Catálogo ---------- #}
+<section class="st-card db-catalog" id="catalogo">
+    <div class="st-card-head">
+        <h2>Catálogo de bases</h2>
+        <span class="st-card-note"><span id="db-count">{{ stats.total }}</span> de {{ stats.total }} bases · clique numa base para gerenciar</span>
+    </div>
+
+    <div class="us-filters db-filters" role="search">
+        <label class="us-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="sr-only">Buscar base</span>
+            <input type="search" id="db-q" placeholder="Buscar por nome ou tabela" autocomplete="off">
+        </label>
+        <div class="db-chips" role="group" aria-label="Filtrar bases">
+            <button type="button" class="db-chip active" data-filter="">Todas</button>
+            <button type="button" class="db-chip" data-filter="status:ok">Com dados</button>
+            <button type="button" class="db-chip" data-filter="status:pendente">Pendentes</button>
+            <button type="button" class="db-chip" data-filter="status:vazio">Vazias</button>
+            <button type="button" class="db-chip" data-filter="acesso:restrita">Restritas</button>
+            <button type="button" class="db-chip" data-filter="fonte:api">API</button>
+            <button type="button" class="db-chip" data-filter="fonte:arquivo">Arquivo</button>
+        </div>
+        <label class="us-select"><span class="sr-only">Ordenar</span>
+            <select id="db-sort">
+                <option value="nome">Nome (A–Z)</option>
+                <option value="registros">Mais registros</option>
+                <option value="tamanho">Maior tamanho</option>
+                <option value="atualizada">Atualização mais recente</option>
+                <option value="conflito">Mais conflitos</option>
+            </select>
+        </label>
+    </div>
+
+    <div class="db-head" aria-hidden="true">
+        <span>Base</span><span class="num">Registros</span><span class="num">Tamanho</span><span>Atualização</span><span>Conflitos</span><span>Acesso</span><span></span>
+    </div>
+
+    <div class="db-list" id="db-list">
+        {% for base in bases %}
+        <details class="db-card db-status-{{ base.status_code }}" id="base-{{ base.modelo }}" style="--base: {{ base.cor }}"
+                 data-nome="{{ base.nome_curto|lower }} {{ base.tabela|lower }} {{ base.modelo|lower }}" data-label="{{ base.nome_curto }}"
+                 data-status="{{ base.status_code }}" data-acesso="{% if base.restrita %}restrita{% else %}aberta{% endif %}"
+                 data-fonte="{{ base.tipo_fonte }}" data-registros="{{ base.total_registros|unlocalize }}" data-tamanho="{{ base.tamanho_bytes|unlocalize }}"
+                 data-atualizada="{% if base.atualizada_em %}{{ base.atualizada_em|date:'U' }}{% else %}0{% endif %}" data-conflito="{{ base.conflito_n|unlocalize }}">
+            <summary class="db-row">
+                <span class="db-name">
+                    <span class="db-color" aria-hidden="true"></span>
+                    <span class="db-name-text">
+                        <strong>{{ base.nome_curto }}</strong>
+                        <small>
+                            <span class="db-source db-source-{{ base.tipo_fonte }}">{% if base.fonte_api %}API{% else %}Arquivo{% endif %}</span>
+                            <code>{{ base.tabela }}</code>
+                        </small>
+                    </span>
+                </span>
+                <span class="num db-cell" data-cell="Registros">
+                    {% if base.total_registros %}<strong>{{ base.registros_fmt }}</strong>
+                    {% else %}<span class="us-pill {% if base.status_code == 'pendente' %}us-pill-pending{% else %}db-pill-empty{% endif %}">{% if base.status_code == 'pendente' %}Pendente{% else %}Vazia{% endif %}</span>{% endif %}
+                </span>
+                <span class="num db-cell" data-cell="Tamanho">{{ base.tamanho }}</span>
+                <span class="db-cell" data-cell="Atualização">
+                    <span class="db-fresh db-fresh-{{ base.frescor }}" title="{{ base.frescor_label }}{% if base.atualizada_em %} · {{ base.atualizada_em|date:'d/m/Y H:i' }}{% endif %}"><i aria-hidden="true"></i>{{ base.atualizada_rel }}</span>
+                </span>
+                <span class="db-cell" data-cell="Conflitos">
+                    {% if base.conflito_n %}
+                    <span class="db-conflict"><span class="us-ring us-ring-sm" style="--p: {{ base.conflito_css }}; --ring: var(--series-2)" aria-hidden="true"></span>{{ base.conflito_pct }}</span>
+                    {% else %}<span class="st-muted">—</span>{% endif %}
+                </span>
+                <span class="db-cell" data-cell="Acesso">
+                    <span class="db-access db-access-{% if base.restrita %}restrita{% else %}aberta{% endif %}">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">{% if base.restrita %}<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>{% else %}<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>{% endif %}</svg>
+                        {% if base.restrita %}Restrita{% else %}Aberta{% endif %}
+                    </span>
+                </span>
+                <span class="db-chevron" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+            </summary>
+
+            <div class="db-body">
+                <div class="db-body-grid">
+                    {# ----- Dados e importação ----- #}
+                    <div class="db-panel">
+                        <h3 class="db-panel-title">Dados</h3>
+                        <dl class="db-facts">
+                            <div><dt>Nome completo</dt><dd>{{ base.nome_base }}</dd></div>
+                            <div><dt>Modelo</dt><dd><code>{{ base.modelo }}</code></dd></div>
+                            <div><dt>Tabela no banco</dt><dd><code>{{ base.tabela }}</code></dd></div>
+                            <div><dt>Situação</dt><dd><span class="db-status-text db-status-text-{{ base.status_code }}">{{ base.status_label }}</span></dd></div>
+                            <div><dt>Origem</dt><dd>{% if base.fonte_api %}{{ base.fonte_api }}{% elif base.arquivo_nome %}<code>{{ base.arquivo_nome }}</code>{% if base.arquivo_tamanho %} · {{ base.arquivo_tamanho }}{% endif %}{% else %}<span class="st-muted">Nenhum arquivo enviado</span>{% endif %}</dd></div>
+                            <div><dt>Última atualização</dt><dd>{% if base.atualizada_em %}{{ base.atualizada_em|date:"d/m/Y H:i" }} <small class="st-muted">({{ base.atualizada_origem }})</small>{% else %}<span class="st-muted">Sem data</span>{% endif %}</dd></div>
+                        </dl>
+
+                        {% if base.importacoes %}
+                        <div class="db-history">
+                            <div class="db-history-head">
+                                <span>Importações recentes</span>
+                                <small>{{ base.importacoes_n }} no total</small>
+                            </div>
+                            {% if base.spark_registros %}
+                            <svg class="db-history-spark" viewBox="0 0 {{ base.spark_registros.width }} {{ base.spark_registros.height }}" preserveAspectRatio="none" aria-hidden="true">
+                                <path d="{{ base.spark_registros.area }}" class="sp-area db-sp"/><path d="{{ base.spark_registros.line }}" class="sp-line db-sp"/>
+                            </svg>
+                            {% endif %}
+                            <ul>
+                                {% for imp in base.importacoes %}
+                                <li><span title="{{ imp.quando }}">{{ imp.rel }}</span><strong>{{ imp.total }} registros</strong></li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+
+                        <div class="db-actions">
+                            {% if not base.fonte_api %}
+                            <form class="db-upload" method="post" action="{% url 'control_panel:base_upload' base.modelo %}" enctype="multipart/form-data">
+                                {% csrf_token %}
+                                <label class="db-file">
+                                    <input type="file" name="arquivo" accept=".zip,.gpkg" required>
+                                    <span class="db-file-btn">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                                        Escolher SHP (.zip) ou GPKG
+                                    </span>
+                                    <span class="db-file-name">Nenhum arquivo escolhido</span>
+                                </label>
+                                <button type="submit" class="st-refresh">Enviar arquivo</button>
+                            </form>
+                            {% endif %}
+
+                            <div class="db-buttons">
+                                <form method="post" action="{% url 'control_panel:base_processar' base.modelo %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="db-btn db-btn-primary" {% if not base.arquivo_nome and not base.fonte_api %}disabled title="Envie um arquivo antes de processar"{% endif %}>
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+                                        Processar / Reimportar
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'control_panel:base_excluir' base.modelo %}"
+                                      onsubmit="return confirm('Isso vai apagar TODOS os registros de {{ base.nome_base|escapejs }} e remover o arquivo enviado. Essa ação não pode ser desfeita. Continuar?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="db-btn db-btn-danger">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+                                        Excluir camada
+                                    </button>
+                                </form>
+                            </div>
+                            <p class="db-hint">Processar substitui todos os registros atuais desta base pelos dados {% if base.fonte_api %}da API{% else %}do arquivo enviado{% endif %}. Roda em segundo plano; bases grandes levam alguns minutos.</p>
+                        </div>
+                    </div>
+
+                    {# ----- Acesso ----- #}
+                    <form method="post" action="{% url 'control_panel:base_acesso' base.modelo %}" class="access-policy db-panel">
+                        {% csrf_token %}
+                        <h3 class="db-panel-title">Quem pode acessar</h3>
+                        <label class="access-switch-row">
+                            <span><strong>Restringir esta base</strong><span class="access-help">Ative para permitir apenas grupos autorizados.</span></span>
+                            <span class="access-switch"><input type="checkbox" name="restrita" value="1" {% if base.restrita %}checked{% endif %}><span class="access-switch-track" aria-hidden="true"></span></span>
+                        </label>
+                        <fieldset class="access-group-fieldset">
+                            <legend>Grupos autorizados</legend>
+                            <p class="access-help">Selecione um ou mais grupos que poderão consultar esta base.</p>
+                            <div class="access-options">
+                            {% for grupo in grupos_acesso %}
+                                <label class="access-option"><input type="checkbox" name="grupos" value="{{ grupo.pk }}" {% if grupo.pk in base.access_group_ids %}checked{% endif %}><span>{{ grupo.name }}</span><span class="access-option-check" aria-hidden="true">✓</span></label>
+                            {% empty %}<p class="access-empty">Nenhum grupo criado. <a href="{% url 'control_panel:usuarios' %}">Criar grupo em Usuários</a></p>{% endfor %}
+                            </div>
+                        </fieldset>
+                        <div class="access-policy-footer">
+                            <p class="access-state access-state-open"><span class="access-dot" aria-hidden="true"></span>Disponível para todos os usuários da plataforma.</p>
+                            <p class="access-state access-state-restricted"><span class="access-dot" aria-hidden="true"></span>Somente grupos selecionados e administradores. Sem seleção, apenas administradores.</p>
+                            <button type="submit" class="access-button">Salvar acesso <span aria-hidden="true">→</span></button>
+                        </div>
+                    </form>
+                </div>
+
+                {# ----- Colunas ----- #}
+                <div class="db-columns">
+                    <div class="db-columns-head">
+                        <h3 class="db-panel-title">Colunas lidas pela análise</h3>
+                        <small>{{ base.total_colunas }} coluna{{ base.total_colunas|pluralize }} do arquivo original · ligue ou desligue o que aparece no resultado</small>
+                    </div>
+                    {% if base.colunas_extraidas %}
+                    <form method="post" action="{% url 'control_panel:base_toggle_fields' base.modelo %}">
+                        {% csrf_token %}
+                        <div class="table-scroll">
+                            <table class="us-table db-columns-table">
+                                <thead>
+                                    <tr><th>Coluna original</th><th>Campo no sistema</th><th>O que representa</th><th>No resultado</th></tr>
+                                </thead>
+                                <tbody>
+                                    {% for coluna in base.colunas_extraidas %}
+                                    <tr>
+                                        <td data-label="Coluna"><code class="db-code">{{ coluna.coluna_bd }}</code></td>
+                                        <td data-label="Campo"><code class="db-code db-code-soft">{{ coluna.campo }}</code></td>
+                                        <td data-label="Significado">{{ coluna.rotulo }}</td>
+                                        <td data-label="Resultado">
+                                            {% if coluna.saida %}
+                                            <label class="db-switch">
+                                                <input type="checkbox" name="campo_{{ coluna.saida }}" {% if coluna.ativo %}checked{% endif %}>
+                                                <span class="access-switch-track" aria-hidden="true"></span>
+                                                <span class="db-switch-label"><span class="on">Incluída</span><span class="off">Oculta</span></span>
+                                            </label>
+                                            {% else %}
+                                            <span class="db-fixed" title="Esse valor só aparece dentro do texto descritivo (item_info), não como campo separado — não pode ser desligado individualmente.">Sempre no texto descritivo</span>
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% if base.tem_colunas_togglable %}
+                        <div class="db-columns-save"><button type="submit" class="st-refresh">Salvar colunas do resultado</button></div>
+                        {% endif %}
+                    </form>
+                    {% else %}
+                    <p class="st-empty">Nenhuma coluna do arquivo é lida para esta base — só a geometria é usada.</p>
+                    {% endif %}
+
+                    {% if base.campos_calculados %}
+                    <div class="db-calc">
+                        <span>Calculados automaticamente:</span>
+                        {% for campo in base.campos_calculados %}<span class="db-tag">{{ campo }}</span>{% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </details>
+        {% endfor %}
+        <p class="st-empty db-none" id="db-none" hidden>Nenhuma base com esses filtros.</p>
+    </div>
+</section>
+
+<div class="st-tooltip" role="tooltip" hidden></div>
+<script src="{% static 'control_panel/js/charts.js' %}" defer></script>
+<script src="{% static 'control_panel/js/bases.js' %}" defer></script>
 {% endblock %}
