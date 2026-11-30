@@ -232,6 +232,52 @@ button.btn.btn-outline-green { border: 1.5px solid rgba(43, 90, 56, 0.35); }
   box-shadow: 0 0 0 4px rgba(58, 122, 75, 0.12);
 }
 
+/* Botão de mostrar/ocultar senha (montado por base_auth.html). */
+.senha-wrap {
+  position: relative;
+}
+
+.senha-wrap input {
+  padding-right: 48px !important;
+}
+
+.senha-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-500);
+  cursor: pointer;
+}
+
+.senha-toggle:hover {
+  color: var(--green-800);
+  background: var(--cream-50);
+}
+
+.senha-toggle:focus-visible {
+  outline: 2px solid var(--gold-500);
+  outline-offset: 1px;
+}
+
+.senha-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .auth-form .field-hint {
   font-size: 12.5px;
   color: var(--ink-500);
