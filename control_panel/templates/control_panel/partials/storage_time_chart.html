@@ -1,0 +1,31 @@
+<div class="st-time st-time-{{ variant }}" data-chart="{{ chart.id }}">
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img"
+         aria-label="Evolução no período; último valor {{ chart.last.value }} em {{ chart.last.label }}">
+        <defs>
+            <linearGradient id="{{ chart.id }}-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" class="tc-stop-top"/>
+                <stop offset="1" class="tc-stop-bottom"/>
+            </linearGradient>
+        </defs>
+        {% for g in chart.gridlines %}
+        <line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ g.y }}" y2="{{ g.y }}" class="tc-grid"/>
+        <text x="{{ chart.left|add:'-8' }}" y="{{ g.y }}" class="tc-ylabel">{{ g.label }}</text>
+        {% endfor %}
+        {% for t in chart.thresholds %}
+        <line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}" class="tc-threshold tc-{{ t.css }}"/>
+        <text x="{{ chart.right }}" y="{{ t.y }}" dy="-5" class="tc-threshold-label">{% if t.css == 'warning' %}Atenção{% else %}Crítico{% endif %} {{ t.label }}</text>
+        {% endfor %}
+        <path d="{{ chart.area }}" fill="url(#{{ chart.id }}-fill)" class="tc-area"/>
+        <path d="{{ chart.line }}" class="tc-line"/>
+        <circle cx="{{ chart.last.cx }}" cy="{{ chart.last.cy }}" r="5" class="tc-last"/>
+        {% for x in chart.x_labels %}
+        <text x="{{ x.x }}" y="{{ chart.height|add:'-8' }}" class="tc-xlabel" text-anchor="{{ x.anchor }}">{{ x.label }}</text>
+        {% endfor %}
+        <g class="tc-hover" hidden>
+            <line y1="{{ chart.top }}" y2="{{ chart.bottom }}" class="tc-crosshair"/>
+            <circle r="6" class="tc-hover-dot"/>
+        </g>
+        <rect x="{{ chart.left }}" y="{{ chart.top }}" width="{{ chart.plot_w }}" height="{{ chart.plot_h }}" class="tc-hit"/>
+    </svg>
+    {{ chart.points|json_script:chart.id }}
+</div>

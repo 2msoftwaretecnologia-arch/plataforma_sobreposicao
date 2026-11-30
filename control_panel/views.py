@@ -6,6 +6,7 @@ from django.db.models import Q
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from analysis.models import SearchHistory
@@ -13,89 +14,121 @@ from analysis.services.view_services.imagery_service import imagery_config
 from analysis.services.view_services.result_map_formatter import format_data_map
 from kernel.utils import cached_model_count, reset_db
 
+from . import storage_charts as charts
 from . import utils
 from .bases_config import BASES_CONFIG, get_bases_config, get_toggleable_fields
 from .column_toggle_service import get_active_map_for_layer, set_field_active
 from .layer_registry import LAYER_REGISTRY
 from .tasks import process_layer_task
 
-CHART_WIDTH = 640
-CHART_HEIGHT = 200
-CHART_PADDING = 30
+PERIODOS = {'7': 7, '30': 30, '90': 90}
+TOP_TABLES = 6
 
 
-def _fnum(value):
-    """Plain-string number formatting, immune to pt-br locale comma substitution
-    when interpolated into CSS/SVG attributes."""
-    return f"{round(value, 1):g}"
+def _percent(part, whole):
+    return (part / whole) * 100 if whole else 0
 
 
-def _build_chart(snapshots):
-    if len(snapshots) < 2:
-        return None
-
-    points = []
-    usable_width = CHART_WIDTH - 2 * CHART_PADDING
-    step = usable_width / (len(snapshots) - 1)
-
-    for index, snapshot in enumerate(snapshots):
-        percent = (snapshot.disk_used_bytes / snapshot.disk_total_bytes) * 100
-        x = CHART_PADDING + index * step
-        y = CHART_PADDING + (100 - percent) / 100 * (CHART_HEIGHT - 2 * CHART_PADDING)
-        points.append({
-            'x': _fnum(x),
-            'y': _fnum(y),
-            'label_y': CHART_HEIGHT - 8,
-            'label': snapshot.captured_at.strftime('%d/%m'),
-            'percent': _fnum(percent),
+def _table_segments(rows, database_size):
+    """Maiores tabelas na ordem fixa das cores; o resto do banco vira "Outras"."""
+    segments = []
+    for index, (name, size_bytes, rows_estimate) in enumerate(rows[:TOP_TABLES]):
+        segments.append({
+            'label': name,
+            'value': int(size_bytes),
+            'color': f'var(--series-{index + 1})',
+            'rows': charts.format_count_br(rows_estimate) if rows_estimate and rows_estimate > 0 else '',
         })
-
-    polyline = ' '.join(f"{p['x']},{p['y']}" for p in points)
-
-    def y_for_percent(percent):
-        return _fnum(CHART_PADDING + (100 - percent) / 100 * (CHART_HEIGHT - 2 * CHART_PADDING))
-
-    return {
-        'width': CHART_WIDTH,
-        'height': CHART_HEIGHT,
-        'points': points,
-        'polyline': polyline,
-        'warning_y': y_for_percent(70),
-        'critical_y': y_for_percent(90),
-    }
+    rest = database_size - sum(s['value'] for s in segments)
+    if rest > 0:
+        segments.append({'label': 'Outras tabelas e catálogo', 'value': rest,
+                         'color': charts.OTHER_COLOR, 'rows': '', 'other': True})
+    return segments
 
 
-def _build_top_tables():
-    rows = utils.get_top_tables()
-    if not rows:
-        return []
-
-    max_size = rows[0][1] or 1
-    return [
-        {
-            'name': name,
-            'size': utils.format_bytes(size_bytes),
-            'bar_percent': _fnum((size_bytes / max_size) * 100),
-        }
-        for name, size_bytes in rows
-    ]
-
-
-def _storage_context(snapshot):
-    percent = (snapshot.disk_used_bytes / snapshot.disk_total_bytes) * 100
+def _storage_context(snapshot, dias):
+    now = timezone.now()
+    total = snapshot.disk_total_bytes
+    used = snapshot.disk_used_bytes
+    free = max(total - used, 0)
+    db_size = snapshot.database_size_bytes
+    percent = _percent(used, total)
     status_code, status_label = utils.get_storage_status(percent)
 
+    period_snapshots = utils.get_snapshots_since(dias, snapshot.hostname)
+    daily = utils.get_daily_snapshots(dias, period_snapshots)
+    day = lambda s: timezone.localtime(s.captured_at).date()
+
+    disk_chart = charts.build_time_chart(
+        [(day(s), _percent(s.disk_used_bytes, s.disk_total_bytes)) for s in daily],
+        kind='percent', chart_id='chart-disco',
+        thresholds=[(70, 'warning'), (90, 'critical')],
+    )
+    db_chart = charts.build_time_chart(
+        [(day(s), s.database_size_bytes) for s in daily], kind='bytes', chart_id='chart-banco',
+    )
+
+    # O banco pode morar noutro volume; nunca deixa a fatia passar do usado.
+    db_on_disk = min(db_size, used)
+    disk_donut = charts.build_donut([
+        {'label': 'Banco de dados', 'value': db_on_disk, 'color': 'var(--series-1)'},
+        {'label': 'Outros arquivos', 'value': used - db_on_disk, 'color': 'var(--series-2)'},
+        {'label': 'Livre', 'value': free, 'color': 'var(--free)'},
+    ])
+
+    composition = utils.get_database_composition()
+    composition_donut = charts.build_donut([
+        {'label': 'Dados das tabelas', 'value': composition['data'], 'color': 'var(--series-1)',
+         'hint': 'Linhas guardadas nas tabelas'},
+        {'label': 'Índices', 'value': composition['indexes'], 'color': 'var(--series-3)',
+         'hint': 'Atalhos que aceleram as buscas espaciais'},
+        {'label': 'TOAST', 'value': composition['toast'], 'color': 'var(--series-7)',
+         'hint': 'Valores grandes guardados à parte, como geometrias extensas'},
+    ])
+
+    tables_donut = charts.build_donut(_table_segments(utils.get_top_tables(TOP_TABLES), db_size),
+                                      size=260, thickness=40)
+
+    db_growth = None
+    if len(daily) >= 2:
+        delta = daily[-1].database_size_bytes - daily[0].database_size_bytes
+        db_growth = {
+            'value': ('+' if delta >= 0 else '−') + charts.format_bytes_br(abs(delta)),
+            'percent': charts.format_percent_br(_percent(abs(delta), daily[0].database_size_bytes)),
+            'up': delta > 0,
+        }
+
+    forecast = charts.forecast_full(
+        [(s.captured_at, s.disk_used_bytes) for s in period_snapshots], free, now,
+    )
+
     return {
-        'database_size': utils.format_bytes(snapshot.database_size_bytes),
-        'disk_used': utils.format_bytes(snapshot.disk_used_bytes),
-        'disk_total': utils.format_bytes(snapshot.disk_total_bytes),
+        'dias': dias,
+        'periodos': list(PERIODOS.values()),
+        'database_size': charts.format_bytes_br(db_size),
+        'database_share': charts.format_percent_br(_percent(db_size, total)),
+        'disk_used': charts.format_bytes_br(used),
+        'disk_total': charts.format_bytes_br(total),
+        'disk_free': charts.format_bytes_br(free),
+        'free_percent': charts.format_percent_br(100 - percent),
         'hostname': snapshot.hostname,
-        'percent': _fnum(percent),
+        'percent': charts.format_percent_br(percent),
         'status_code': status_code,
         'status_label': status_label,
         'last_updated': snapshot.captured_at,
-        'chart': _build_chart(utils.get_last_7_days_snapshots()),
-        'top_tables': _build_top_tables(),
+        'gauge': charts.build_gauge(percent),
+        'disk_chart': disk_chart,
+        'db_chart': db_chart,
+        'disk_donut': disk_donut,
+        'composition': composition,
+        'composition_donut': composition_donut,
+        'tables_donut': tables_donut,
+        'db_growth': db_growth,
+        'forecast': forecast,
+        'spark_db': charts.build_sparkline([s.database_size_bytes for s in daily]),
+        'spark_free': charts.build_sparkline([s.disk_total_bytes - s.disk_used_bytes for s in daily]),
+        'spark_disk': charts.build_sparkline([_percent(s.disk_used_bytes, s.disk_total_bytes) for s in daily]),
+        'snapshot_count': len(period_snapshots),
     }
 
 
@@ -105,7 +138,8 @@ def dashboard_home_view(request):
 
 def armazenamento_view(request):
     snapshot = utils.get_or_refresh_latest_snapshot()
-    context = _storage_context(snapshot)
+    dias = PERIODOS.get(request.GET.get('periodo', ''), 30)
+    context = _storage_context(snapshot, dias)
     context['active_nav'] = 'armazenamento'
     return render(request, 'control_panel/armazenamento.html', context)
 
@@ -114,7 +148,11 @@ def armazenamento_view(request):
 def armazenamento_refresh_view(request):
     utils.capture_storage_snapshot()
     messages.success(request, "Métricas de armazenamento atualizadas.")
-    return redirect(reverse('control_panel:armazenamento'))
+    url = reverse('control_panel:armazenamento')
+    periodo = request.POST.get('periodo', '')
+    if periodo in PERIODOS:
+        url += f'?periodo={periodo}'
+    return redirect(url)
 
 
 def usuarios_view(request):

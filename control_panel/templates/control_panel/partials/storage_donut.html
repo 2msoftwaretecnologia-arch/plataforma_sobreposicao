@@ -1,0 +1,26 @@
+<div class="st-donut-block">
+    <div class="st-donut" data-donut="{{ donut_id }}">
+        <svg viewBox="0 0 {{ donut.size }} {{ donut.size }}" role="img" aria-label="{% for s in donut.slices %}{{ s.label }} {{ s.percent }}{% if not forloop.last %}, {% endif %}{% endfor %}">
+            {% for s in donut.slices %}{% if s.path %}
+            <path d="{{ s.path }}" style="fill: {{ s.color }}" class="d-slice" data-index="{{ forloop.counter0 }}"
+                  data-label="{{ s.label }}" data-value="{{ s.size }}" data-percent="{{ s.percent }}"/>
+            {% endif %}{% endfor %}
+        </svg>
+        <div class="st-donut-center">
+            <span class="st-donut-value">{{ center_value }}</span>
+            <span class="st-donut-label">{{ center_label }}</span>
+        </div>
+    </div>
+    <ul class="st-legend">
+        {% for s in donut.slices %}
+        <li class="d-row" data-donut="{{ donut_id }}" data-index="{{ forloop.counter0 }}">
+            <i class="st-swatch" style="background: {{ s.color }}"></i>
+            <span class="st-legend-text">
+                <span class="st-legend-name">{{ s.label }}</span>
+                {% if s.hint %}<span class="st-legend-hint">{{ s.hint }}</span>{% endif %}
+            </span>
+            <span class="st-legend-num"><strong>{{ s.size }}</strong><small>{{ s.percent }}</small></span>
+        </li>
+        {% endfor %}
+    </ul>
+</div>

@@ -102,3 +102,30 @@ class LayerAccessTests(SimpleTestCase):
         with self.assertRaises(PermissionDenied):
             BaseTileView().get(request, 'Ipuca', 5, 0, 0)
         render.assert_not_called()
+
+
+class StorageChartsTests(SimpleTestCase):
+    def test_donut_percentages_and_full_ring(self):
+        from .storage_charts import build_donut
+        donut = build_donut([{'label': 'a', 'value': 3, 'color': 'x'}, {'label': 'b', 'value': 1, 'color': 'y'}])
+        self.assertEqual([s['percent'] for s in donut['slices']], ['75,0%', '25,0%'])
+        self.assertNotIn(',', donut['slices'][0]['path'])  # SVG exige ponto decimal
+        full = build_donut([{'label': 'a', 'value': 5, 'color': 'x'}, {'label': 'b', 'value': 0, 'color': 'y'}])
+        self.assertEqual(full['slices'][0]['path'].count('M'), 2)
+        self.assertEqual(full['slices'][1]['path'], '')
+        self.assertIsNone(build_donut([{'label': 'a', 'value': 0, 'color': 'x'}]))
+
+    def test_time_chart_and_forecast(self):
+        from datetime import date, datetime, timezone as tz
+        from .storage_charts import build_time_chart, forecast_full
+        self.assertIsNone(build_time_chart([(date(2026, 11, 1), 50)]))
+        chart = build_time_chart([(date(2026, 11, 1), 50), (date(2026, 11, 3), 60)])
+        self.assertEqual(chart['last']['value'], '60,0%')
+        self.assertNotIn(',', chart['last']['cx'] + chart['line'])
+        gb = 1024 ** 3
+        t0 = datetime(2026, 11, 1, tzinfo=tz.utc)
+        samples = [(t0.replace(day=d), (100 + d) * gb) for d in (1, 2, 3)]
+        self.assertEqual(forecast_full(samples, 50 * gb, t0)['headline'], '50 dias')
+        self.assertEqual(forecast_full(samples[::-1][:1], 50 * gb, t0)['state'], 'sem_dados')
+        flat = [(t0.replace(day=d), 100 * gb) for d in (1, 2, 3)]
+        self.assertEqual(forecast_full(flat, 50 * gb, t0)['state'], 'estavel')

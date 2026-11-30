@@ -1,78 +1,219 @@
 {% extends 'control_panel/base_dashboard.html' %}
+{% load static %}
 
 {% block title %}Armazenamento — Painel Administrativo{% endblock %}
+{% block body_class %}storage-page{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <h1>Armazenamento</h1>
-    <form method="post" action="{% url 'control_panel:armazenamento_refresh' %}">
-        {% csrf_token %}
-        <button type="submit" class="btn-refresh">Atualizar agora</button>
-    </form>
-</div>
+<link rel="stylesheet" href="{% static 'control_panel/css/storage.css' %}">
 
-<div class="cards-row">
-    <div class="card">
-        <span class="card-label">Tamanho do Banco de Dados</span>
-        <span class="card-value">{{ database_size }}</span>
+<div class="st-header">
+    <div>
+        <h1>Armazenamento</h1>
+        <p class="st-subtitle">
+            Servidor <strong>{{ hostname|default:"desconhecido" }}</strong>
+            · atualizado em {{ last_updated|date:"d/m/Y \à\s H:i" }}
+        </p>
     </div>
-    <div class="card">
-        <span class="card-label">Disco Utilizado no Servidor</span>
-        <span class="card-value">{{ disk_used }} <small>/ {{ disk_total }}</small></span>
-    </div>
-    <div class="card">
-        <span class="card-label">Status</span>
-        <span class="status-badge status-{{ status_code }}">{{ status_label }}</span>
-    </div>
-</div>
-
-<div class="card progress-card">
-    <div class="progress-header">
-        <span>Uso de disco do servidor</span>
-        <span>{{ percent }}%</span>
-    </div>
-    <div class="progress-bar-track">
-        <div class="progress-bar-fill status-{{ status_code }}" style="width: {{ percent }}%;"></div>
-    </div>
-    <div class="progress-footer">
-        <span>Última atualização: {{ last_updated|date:"d/m/Y H:i" }}</span>
-        <span>Servidor: {{ hostname|default:"desconhecido" }}</span>
+    <div class="st-actions">
+        <nav class="st-period" aria-label="Período do histórico">
+            {% for p in periodos %}
+            <a href="?periodo={{ p }}" class="{% if p == dias %}active{% endif %}"
+               {% if p == dias %}aria-current="true"{% endif %}>{{ p }} dias</a>
+            {% endfor %}
+        </nav>
+        <form method="post" action="{% url 'control_panel:armazenamento_refresh' %}">
+            {% csrf_token %}
+            <input type="hidden" name="periodo" value="{{ dias }}">
+            <button type="submit" class="st-refresh">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+                Atualizar agora
+            </button>
+        </form>
     </div>
 </div>
 
-<div class="card chart-card">
-    <span class="card-label">Evolução do uso de disco (últimos 7 dias)</span>
-    {% if chart %}
-    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" class="storage-chart" preserveAspectRatio="none">
-        <line x1="0" y1="{{ chart.warning_y }}" x2="{{ chart.width }}" y2="{{ chart.warning_y }}" class="chart-threshold chart-threshold-warning" />
-        <line x1="0" y1="{{ chart.critical_y }}" x2="{{ chart.width }}" y2="{{ chart.critical_y }}" class="chart-threshold chart-threshold-critical" />
-        <polyline points="{{ chart.polyline }}" class="chart-line" />
-        {% for point in chart.points %}
-        <circle cx="{{ point.x }}" cy="{{ point.y }}" r="4" class="chart-dot" />
-        <text x="{{ point.x }}" y="{{ point.label_y }}" class="chart-label">{{ point.label }}</text>
-        {% endfor %}
-    </svg>
-    {% else %}
-    <p class="chart-empty">Ainda não há histórico suficiente. Volte em alguns dias para ver a evolução.</p>
-    {% endif %}
-</div>
-
-<div class="card tables-card">
-    <span class="card-label">O que está pesando (maiores tabelas do banco)</span>
-    {% if top_tables %}
-    <div class="table-bars">
-        {% for table in top_tables %}
-        <div class="table-bar-row">
-            <span class="table-bar-name">{{ table.name }}</span>
-            <div class="table-bar-track">
-                <div class="table-bar-fill" style="width: {{ table.bar_percent }}%;"></div>
-            </div>
-            <span class="table-bar-size">{{ table.size }}</span>
+<div class="st-top">
+    {# ---------- Medidor de uso do disco ---------- #}
+    <section class="st-card st-gauge-card">
+        <div class="st-card-head">
+            <h2>Uso do disco</h2>
+            <span class="st-status st-status-{{ status_code }}">
+                <span class="st-status-dot" aria-hidden="true"></span>{{ status_label }}
+            </span>
         </div>
-        {% endfor %}
+        <div class="st-gauge">
+            <svg viewBox="0 0 300 172" role="img" aria-label="Disco {{ percent }} utilizado">
+                <path d="{{ gauge.zone_safe }}" class="gz-safe"/>
+                <path d="{{ gauge.zone_warning }}" class="gz-warning"/>
+                <path d="{{ gauge.zone_critical }}" class="gz-critical"/>
+                <path d="{{ gauge.track }}" class="g-track"/>
+                {% if gauge.value %}<path d="{{ gauge.value }}" class="g-value g-{{ status_code }}"/>{% endif %}
+                {% for t in gauge.ticks %}
+                <line x1="{{ t.x0 }}" y1="{{ t.y0 }}" x2="{{ t.x1 }}" y2="{{ t.y1 }}" class="g-tick"/>
+                {% endfor %}
+                <line x1="{{ gauge.needle.x0 }}" y1="{{ gauge.needle.y0 }}" x2="{{ gauge.needle.x1 }}" y2="{{ gauge.needle.y1 }}" class="g-needle"/>
+            </svg>
+            <div class="st-gauge-center">
+                <span class="st-gauge-value">{{ percent }}</span>
+                <span class="st-gauge-sub">{{ disk_used }} de {{ disk_total }}</span>
+            </div>
+            <div class="st-gauge-scale" aria-hidden="true">
+                <span>0%</span><span>100%</span>
+            </div>
+        </div>
+        <ul class="st-gauge-legend">
+            <li><i class="lg-safe"></i>Seguro até 70%</li>
+            <li><i class="lg-warning"></i>Atenção 70–90%</li>
+            <li><i class="lg-critical"></i>Crítico acima de 90%</li>
+        </ul>
+    </section>
+
+    {# ---------- Indicadores ---------- #}
+    <div class="st-kpis">
+        <section class="st-card st-kpi">
+            <span class="st-kpi-label">Banco de dados</span>
+            <span class="st-kpi-value">{{ database_size }}</span>
+            <span class="st-kpi-foot">{{ database_share }} do disco · {{ composition.tables }} tabelas</span>
+            {% if spark_db %}
+            <svg class="st-spark" viewBox="0 0 {{ spark_db.width }} {{ spark_db.height }}" preserveAspectRatio="none" aria-hidden="true">
+                <path d="{{ spark_db.area }}" class="sp-area"/><path d="{{ spark_db.line }}" class="sp-line"/>
+            </svg>
+            {% endif %}
+        </section>
+
+        <section class="st-card st-kpi">
+            <span class="st-kpi-label">Espaço livre</span>
+            <span class="st-kpi-value">{{ disk_free }}</span>
+            <span class="st-kpi-foot">{{ free_percent }} do disco disponível</span>
+            {% if spark_free %}
+            <svg class="st-spark" viewBox="0 0 {{ spark_free.width }} {{ spark_free.height }}" preserveAspectRatio="none" aria-hidden="true">
+                <path d="{{ spark_free.area }}" class="sp-area sp-alt"/><path d="{{ spark_free.line }}" class="sp-line sp-alt"/>
+            </svg>
+            {% endif %}
+        </section>
+
+        <section class="st-card st-kpi">
+            <span class="st-kpi-label">Crescimento do banco · {{ dias }} dias</span>
+            {% if db_growth %}
+            <span class="st-kpi-value">
+                <span class="st-trend {% if db_growth.up %}up{% else %}down{% endif %}" aria-hidden="true">{% if db_growth.up %}▲{% else %}▼{% endif %}</span>
+                {{ db_growth.value }}
+            </span>
+            <span class="st-kpi-foot">{{ db_growth.percent }} em relação ao início do período</span>
+            {% else %}
+            <span class="st-kpi-value st-muted">—</span>
+            <span class="st-kpi-foot">Precisa de pelo menos 2 dias de histórico</span>
+            {% endif %}
+        </section>
+
+        <section class="st-card st-kpi st-forecast st-forecast-{{ forecast.state }}">
+            <span class="st-kpi-label">Previsão de disco cheio</span>
+            <span class="st-kpi-value">{{ forecast.headline }}</span>
+            <span class="st-kpi-foot">{{ forecast.detail }}</span>
+            {% if spark_disk %}
+            <svg class="st-spark" viewBox="0 0 {{ spark_disk.width }} {{ spark_disk.height }}" preserveAspectRatio="none" aria-hidden="true">
+                <path d="{{ spark_disk.area }}" class="sp-area sp-forecast"/><path d="{{ spark_disk.line }}" class="sp-line sp-forecast"/>
+            </svg>
+            {% endif %}
+        </section>
+    </div>
+</div>
+
+<div class="st-grid st-grid-wide">
+    {# ---------- Evolução do uso do disco ---------- #}
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Evolução do uso do disco</h2>
+            <span class="st-card-note">Últimos {{ dias }} dias · % do disco ocupado</span>
+        </div>
+        {% if disk_chart %}
+            {% include 'control_panel/partials/storage_time_chart.html' with chart=disk_chart variant='disk' %}
+        {% else %}
+            <p class="st-empty">Ainda não há histórico suficiente. Volte em alguns dias para ver a evolução.</p>
+        {% endif %}
+    </section>
+
+    {# ---------- Como o disco está ocupado ---------- #}
+    <section class="st-card">
+        <div class="st-card-head"><h2>Como o disco está ocupado</h2></div>
+        {% if disk_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=disk_donut center_value=percent center_label="ocupado" donut_id="donut-disco" %}
+        {% else %}
+            <p class="st-empty">Sem dados do disco.</p>
+        {% endif %}
+    </section>
+</div>
+
+<div class="st-grid st-grid-wide">
+    {# ---------- Evolução do banco ---------- #}
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Tamanho do banco de dados</h2>
+            <span class="st-card-note">Últimos {{ dias }} dias</span>
+        </div>
+        {% if db_chart %}
+            {% include 'control_panel/partials/storage_time_chart.html' with chart=db_chart variant='db' %}
+        {% else %}
+            <p class="st-empty">Ainda não há histórico suficiente. Volte em alguns dias para ver a evolução.</p>
+        {% endif %}
+    </section>
+
+    {# ---------- Composição do banco ---------- #}
+    <section class="st-card">
+        <div class="st-card-head"><h2>Do que o banco é feito</h2></div>
+        {% if composition_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=composition_donut center_value=composition_donut.total center_label="em tabelas" donut_id="donut-composicao" %}
+        {% else %}
+            <p class="st-empty">Nenhuma tabela encontrada.</p>
+        {% endif %}
+    </section>
+</div>
+
+{# ---------- Maiores tabelas ---------- #}
+<section class="st-card st-tables">
+    <div class="st-card-head">
+        <h2>O que está pesando no banco</h2>
+        <span class="st-card-note">Maiores tabelas e o restante do banco</span>
+    </div>
+    {% if tables_donut %}
+    <div class="st-tables-body">
+        <div class="st-donut st-donut-lg" data-donut="donut-tabelas">
+            <svg viewBox="0 0 {{ tables_donut.size }} {{ tables_donut.size }}" role="img" aria-label="Divisão do banco por tabela">
+                {% for s in tables_donut.slices %}{% if s.path %}
+                <path d="{{ s.path }}" style="fill: {{ s.color }}" class="d-slice" data-index="{{ forloop.counter0 }}"
+                      data-label="{{ s.label }}" data-value="{{ s.size }}" data-percent="{{ s.percent }}"/>
+                {% endif %}{% endfor %}
+            </svg>
+            <div class="st-donut-center">
+                <span class="st-donut-value">{{ database_size }}</span>
+                <span class="st-donut-label">no banco</span>
+            </div>
+        </div>
+        <table class="st-table-list">
+            <thead>
+                <tr><th>Tabela</th><th class="num">Registros</th><th class="num">Tamanho</th><th class="num">Participação</th></tr>
+            </thead>
+            <tbody>
+                {% for s in tables_donut.slices %}
+                <tr class="d-row{% if s.other %} is-other{% endif %}" data-donut="donut-tabelas" data-index="{{ forloop.counter0 }}">
+                    <td><div class="st-tname"><i class="st-swatch" style="background: {{ s.color }}"></i><span class="st-table-name" title="{{ s.label }}">{{ s.label }}</span></div></td>
+                    <td class="num">{{ s.rows|default:"—" }}</td>
+                    <td class="num">{{ s.size }}</td>
+                    <td class="num">
+                        <span class="st-ring" style="--p: {{ s.percent_css }}" aria-hidden="true"></span>
+                        {{ s.percent }}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
     {% else %}
-    <p class="chart-empty">Nenhuma tabela encontrada.</p>
+    <p class="st-empty">Nenhuma tabela encontrada.</p>
     {% endif %}
-</div>
+</section>
+
+<div class="st-tooltip" role="tooltip" hidden></div>
+<script src="{% static 'control_panel/js/storage.js' %}" defer></script>
 {% endblock %}
