@@ -131,8 +131,14 @@ def _save_search_history(request, data, search_type):
 
 
 def _historico_data(request, pk):
-    """Resultado salvo de uma busca do próprio usuário, já filtrado pelas permissões atuais."""
-    historico = get_object_or_404(SearchHistory, pk=pk, user=request.user)
+    """Resultado salvo de uma busca, já filtrado pelas permissões atuais.
+    Usuário comum só abre as próprias buscas; staff abre a de qualquer um,
+    porque o painel (`control_panel:busca_detalhe`) leva ao relatório e aos
+    downloads por este mesmo id."""
+    qs = SearchHistory.objects.all()
+    if not (request.user.is_active and request.user.is_staff):
+        qs = qs.filter(user=request.user)
+    historico = get_object_or_404(qs, pk=pk)
     stored = dict(historico.result_data or {})
     if historico.search_type == SearchHistory.SearchType.SIGEF:
         stored['source_model'] = 'Sigef'
