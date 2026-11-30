@@ -184,6 +184,14 @@ def pct(value):
 
 
 _ZONING_MEANINGS = (
+    # Zonas do plano de manejo da APA Ilha do Bananal/Cantão (2026).
+    ("ZPROD", "APA do Cantão — Produção: atividades produtivas já consolidadas, ordenadas pelo plano de manejo."),
+    ("ZUR", "APA do Cantão — Uso Restrito: proteção prioritária de ambientes sensíveis (nascentes, veredas, beira de rios); ocupação mínima."),
+    ("ZUM", "APA do Cantão — Uso Moderado: vegetação nativa relevante; admite produção compatível com a conservação."),
+    ("ZAA", "APA do Cantão — Adequação Ambiental: faixas junto à rede de drenagem destinadas a recomposição e regularização ambiental."),
+    ("ZPOP", "APA do Cantão — Populacional: assentamentos rurais e infraestrutura comunitária."),
+    ("ZUI", "APA do Cantão — Urbano-Industrial: áreas urbanizadas ou de expansão urbana."),
+    ("ZUC", "APA do Cantão — Uso Comunitário: recursos naturais usados por comunidades tradicionais e povos originários."),
     ("ZDI", "Desenvolvimento intensivo: indicada para produção em larga escala, com restrições ambientais moderadas."),
     ("ZDE", "Desenvolvimento extensivo: indicada para pecuária, silvicultura ou agricultura de baixo impacto."),
     ("ZCE", "Conservação ecológica: prioriza a natureza; atividades humanas muito restritas."),

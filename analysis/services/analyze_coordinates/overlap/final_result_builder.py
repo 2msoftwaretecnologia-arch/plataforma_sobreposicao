@@ -86,8 +86,12 @@ class FinalResultBuilder:
 
         - Para "PhytoecologyArea": agrupa por nome e tipo somando a área (o
           mesmo nome pode ter percentuais de Reserva Legal diferentes).
+        - Para "ZoningArea": agrupa por zona e sigla (o zoneamento da APA do
+          Cantão vem picado em milhares de polígonos por zona).
         - Para demais camadas: retorna os registros como estão.
         """
+        if layer_name == "ZoningArea" and records:
+            return self._group_zoning(records)
         if layer_name != "PhytoecologyArea" or not records:
             return records
 
@@ -141,6 +145,33 @@ class FinalResultBuilder:
                 val["polygon_geojson"] = geom.geojson
             results.append(val)
 
+        return results
+
+    def _group_zoning(self, records):
+        grouped = {}
+        for r in records:
+            key = (r.get("zona"), r.get("sigla"))
+            geom = None
+            if r.get("polygon_wkt"):
+                try:
+                    geom = GEOSGeometry(r["polygon_wkt"])
+                except Exception:
+                    pass
+            acc = grouped.get(key)
+            if acc is None:
+                grouped[key] = {**r, "area": r.get("area") or 0, "_geom_obj": geom}
+                continue
+            acc["area"] = (acc.get("area") or 0) + (r.get("area") or 0)
+            if geom is not None:
+                acc["_geom_obj"] = acc["_geom_obj"].union(geom) if acc["_geom_obj"] else geom
+
+        results = []
+        for val in grouped.values():
+            geom = val.pop("_geom_obj", None)
+            if geom is not None:
+                val["polygon_wkt"] = geom.wkt
+                val["polygon_geojson"] = geom.geojson
+            results.append(val)
         return results
 
     def _build_base_entry(self, layer, records):

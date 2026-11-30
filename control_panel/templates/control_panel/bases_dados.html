@@ -159,7 +159,7 @@
                         <strong>{{ base.nome_curto }}</strong>
                         <small>
                             <span class="db-source db-source-{{ base.tipo_fonte }}">{% if base.fonte_api %}API{% else %}Arquivo{% endif %}</span>
-                            {% if base.fonte_api and base.arquivo_nome %}<span class="db-source db-source-antigo" title="O arquivo enviado antes continua guardado, mas não é mais usado: a base agora vem da API.">Arquivo antigo desativado</span>{% endif %}
+                            {% if base.fonte_api and base.arquivo_complementar and base.arquivo_nome %}<span class="db-source db-source-arquivo" title="{{ base.arquivo_complementar }}">+ Arquivo</span>{% elif base.fonte_api and base.arquivo_nome %}<span class="db-source db-source-antigo" title="O arquivo enviado antes continua guardado, mas não é mais usado: a base agora vem da API.">Arquivo antigo desativado</span>{% endif %}
                             <code>{{ base.tabela }}</code>
                         </small>
                     </span>
@@ -197,7 +197,9 @@
                             <div><dt>Tabela no banco</dt><dd><code>{{ base.tabela }}</code></dd></div>
                             <div><dt>Situação</dt><dd><span class="db-status-text db-status-text-{{ base.status_code }}">{{ base.status_label }}</span></dd></div>
                             <div><dt>Origem</dt><dd>{% if base.fonte_api %}{{ base.fonte_api }}{% elif base.arquivo_nome %}<code>{{ base.arquivo_nome }}</code>{% if base.arquivo_tamanho %} · {{ base.arquivo_tamanho }}{% endif %}{% else %}<span class="st-muted">Nenhum arquivo enviado</span>{% endif %}</dd></div>
-                            {% if base.fonte_api and base.arquivo_nome %}
+                            {% if base.arquivo_complementar %}
+                            <div><dt>Arquivo complementar</dt><dd>{% if base.arquivo_nome %}<code>{{ base.arquivo_nome }}</code>{% if base.arquivo_tamanho %} · {{ base.arquivo_tamanho }}{% endif %}{% else %}<span class="st-muted">Nenhum arquivo enviado</span>{% endif %}<br><small class="st-muted">{{ base.arquivo_complementar }}</small></dd></div>
+                            {% elif base.fonte_api and base.arquivo_nome %}
                             <div><dt>Arquivo antigo</dt><dd><code>{{ base.arquivo_nome }}</code>{% if base.arquivo_tamanho %} · {{ base.arquivo_tamanho }}{% endif %} <span class="db-source db-source-antigo">Desativado</span><br><small class="st-muted">Versão anterior, guardada só como cópia. A análise e o botão Processar usam a API.</small></dd></div>
                             {% endif %}
                             <div><dt>Última atualização</dt><dd>{% if base.atualizada_em %}{{ base.atualizada_em|date:"d/m/Y H:i" }} <small class="st-muted">({{ base.atualizada_origem }})</small>{% else %}<span class="st-muted">Sem data</span>{% endif %}</dd></div>
@@ -223,7 +225,7 @@
                         {% endif %}
 
                         <div class="db-actions">
-                            {% if not base.fonte_api %}
+                            {% if not base.fonte_api or base.arquivo_complementar %}
                             <form class="db-upload" method="post" action="{% url 'control_panel:base_upload' base.modelo %}" enctype="multipart/form-data">
                                 {% csrf_token %}
                                 <label class="db-file">
@@ -255,7 +257,7 @@
                                     </button>
                                 </form>
                             </div>
-                            <p class="db-hint">Processar substitui todos os registros atuais desta base pelos dados {% if base.fonte_api %}da API{% else %}do arquivo enviado{% endif %}. Roda em segundo plano; bases grandes levam alguns minutos.</p>
+                            <p class="db-hint">Processar substitui todos os registros atuais desta base pelos dados {% if base.fonte_api and base.arquivo_complementar %}da API e do arquivo complementar{% elif base.fonte_api %}da API{% else %}do arquivo enviado{% endif %}. Roda em segundo plano; bases grandes levam alguns minutos.</p>
                         </div>
                     </div>
 
