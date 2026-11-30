@@ -38,6 +38,8 @@ BASES_CONFIG = [
         "nome_base": "Base de Dados de Fitoecologias",
         "tabela": "tb_area_fitoecologia",
         "arquivo_upload": "phytoecology_zip_file",
+        # Sem shapefile: o importador busca direto do GeoServer do IBGE.
+        "fonte_api": "API do IBGE (BDIA) — Vegetação 1:250.000 do Tocantins, com a classe da Reserva Legal calculada",
         "cor": "#6A1B9A",
         "colunas_extraidas": [
             {"campo": "phyto_name", "coluna_bd": "nome_fitoecologia", "rotulo": "Nome da Fitoecologia", "saida": "nome"},

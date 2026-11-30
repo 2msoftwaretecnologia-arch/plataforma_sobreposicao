@@ -172,7 +172,7 @@ Os comandos importam dados dos ZIPs cadastrados no painel `FileManagement`.
 ```bash
 python manage.py import_sicar_area
 python manage.py import_zoning_area
-python manage.py import_phyto_ecology_area
+python manage.py import_phyto_ecology_area   # sem ZIP: baixa do WFS do IBGE (BDIA)
 python manage.py import_protection_area
 python manage.py import_indigenous_area
 python manage.py import_quilobolas_area
