@@ -2,6 +2,13 @@
 
 {% block title %}Sobre você | TerraView Tocantins{% endblock %}
 
+{% comment %}
+Questionário inicial em 3 etapas. Sem JavaScript as etapas aparecem uma
+embaixo da outra e o formulário funciona igual; com ele (classe
+`is-wizard`), uma etapa por vez, com validação antes de avançar. Erros do
+servidor abrem a primeira etapa que tem erro.
+{% endcomment %}
+
 {# Já entrou: no topo, só a saída (o onboarding é obrigatório para seguir). #}
 {% block nav_actions %}
 <form method="post" action="{% url 'authentication:logout' %}" class="nav-logout-form">
@@ -11,150 +18,376 @@
 {% endblock %}
 
 {% block content %}
-<div class="auth-card auth-card-wide">
-    <p class="auth-eyebrow">Só mais um passo</p>
-    <h1 class="auth-title">Conte um pouco sobre você</h1>
-    <p class="auth-subtitle">Isso nos ajuda a entender quem usa a plataforma e a priorizar o que é mais útil para você. Leva menos de um minuto.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+        <symbol id="ob-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.9-3.7 3.7-5.7 7.2-5.7s6.3 2 7.2 5.7"/></symbol>
+        <symbol id="ob-chat" viewBox="0 0 24 24"><path d="M20 11.6a8 8 0 0 1-11.7 7.1L4 20l1.3-4.1A8 8 0 1 1 20 11.6z"/><path d="M9 9.2c0 3 2.6 5.6 5.6 5.6l1-1.6-2-1-1 .8a3.8 3.8 0 0 1-1.8-1.8l.8-1-1-2z"/></symbol>
+        <symbol id="ob-building" viewBox="0 0 24 24"><path d="M4.5 20.5V5.5A1.5 1.5 0 0 1 6 4h7a1.5 1.5 0 0 1 1.5 1.5v15M14.5 10H18a1.5 1.5 0 0 1 1.5 1.5v9M3 20.5h18M8 8h3M8 11.5h3M8 15h3"/></symbol>
+        <symbol id="ob-landmark" viewBox="0 0 24 24"><path d="M3.5 9 12 4.5 20.5 9zM4.5 20h15M3.5 20.5h17M6.5 11v6.5M10 11v6.5M14 11v6.5M17.5 11v6.5"/></symbol>
+        <symbol id="ob-coins" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.3c-.5-.9-1.5-1.4-2.8-1.4-1.6 0-2.8.8-2.8 2s1.1 1.7 2.8 2.1 2.9.9 2.9 2.2-1.3 2.1-2.9 2.1c-1.4 0-2.5-.6-3-1.6M12 6.1v1.8M12 16.3v1.8"/></symbol>
+        <symbol id="ob-cap" viewBox="0 0 24 24"><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11.2v4.3c1.5 1.4 3.4 2.2 5.5 2.2s4-.8 5.5-2.2v-4.3M21.5 9v5"/></symbol>
+        <symbol id="ob-search-doc" viewBox="0 0 24 24"><path d="M11 21H7a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 7 3h6.5L18 7.5V10"/><path d="M13.5 3v4.5H18"/><circle cx="15.5" cy="15.5" r="3"/><path d="m17.7 17.7 2.6 2.6"/></symbol>
+        <symbol id="ob-leaf" viewBox="0 0 24 24"><path d="M5 19.5C4.5 10.5 10 4.8 19.5 4.5 19.8 14 14 19.5 5 19.5z"/><path d="M5 19.5c2.8-4.2 6-7 10-9"/></symbol>
+        <symbol id="ob-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+        <symbol id="ob-book" viewBox="0 0 24 24"><path d="M12 6.5C10.3 5 8 4.5 4 4.5v14c4 0 6.3.5 8 2 1.7-1.5 4-2 8-2v-14c-4 0-6.3.5-8 2zM12 6.5v14"/></symbol>
+        <symbol id="ob-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.5v7M8.5 12h7"/></symbol>
+        <symbol id="ob-arrow-right" viewBox="0 0 24 24"><path d="M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5"/></symbol>
+        <symbol id="ob-tick" viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9"/></symbol>
+    </defs>
+</svg>
+
+<div class="auth-card auth-card-wide ob-card">
+    <header class="ob-head">
+        <p class="auth-eyebrow">Só mais um passo</p>
+        <h1 class="auth-title">Conte um pouco sobre você</h1>
+        <p class="auth-subtitle">Isso nos ajuda a entender quem usa a plataforma e a priorizar o que é mais útil para você.</p>
+    </header>
+
+    {# Etapas: o JS marca a atual (is-current) e as já feitas (is-done). #}
+    <ol class="ob-stepper" aria-label="Etapas do questionário" hidden>
+        <li class="ob-stepper-item" data-ir="1"><span class="ob-stepper-dot"><span>1</span><svg class="ico"><use href="#ob-tick"/></svg></span><span class="ob-stepper-label">Sobre você</span></li>
+        <li class="ob-stepper-item" data-ir="2"><span class="ob-stepper-dot"><span>2</span><svg class="ico"><use href="#ob-tick"/></svg></span><span class="ob-stepper-label">Seu trabalho</span></li>
+        <li class="ob-stepper-item" data-ir="3"><span class="ob-stepper-dot"><span>3</span><svg class="ico"><use href="#ob-tick"/></svg></span><span class="ob-stepper-label">Na plataforma</span></li>
+    </ol>
 
     {% if form.errors %}
     <div class="auth-alert" role="alert">Confira os campos marcados abaixo.</div>
     {% endif %}
 
-    <form method="post" class="auth-form" novalidate id="onboarding_form">
+    <form method="post" class="auth-form ob-form" novalidate id="onboarding_form">
         {% csrf_token %}
         {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
-        {# ---------- Sobre você ---------- #}
-        <h2 class="form-section">Sobre você</h2>
+        {# ================= Etapa 1 ================= #}
+        <section class="ob-step" data-step="1" aria-labelledby="ob-titulo-1">
+            <div class="ob-step-head">
+                <span class="ob-step-icon"><svg class="ico"><use href="#ob-user"/></svg></span>
+                <div>
+                    <h2 class="ob-step-title" id="ob-titulo-1" tabindex="-1">Primeiro, quem é você?</h2>
+                    <p class="ob-step-text">Para sabermos com quem estamos falando.</p>
+                </div>
+            </div>
 
-        <div class="form-group">
-            <label for="{{ form.nome.id_for_label }}">Seu nome</label>
-            {{ form.nome }}
-            {% for error in form.nome.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
+            <div class="form-group{% if form.nome.errors %} has-error{% endif %}" data-campo="nome">
+                <label for="{{ form.nome.id_for_label }}">Seu nome</label>
+                <div class="ob-input">
+                    <svg class="ico"><use href="#ob-user"/></svg>
+                    {{ form.nome }}
+                </div>
+                {% for error in form.nome.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
 
-        <div class="form-row">
-            <div class="form-group">
+            <div class="form-group{% if form.whatsapp.errors %} has-error{% endif %}" data-campo="whatsapp">
                 <label for="{{ form.whatsapp.id_for_label }}">WhatsApp <span class="optional">opcional</span></label>
-                {{ form.whatsapp }}
+                <div class="ob-input">
+                    <svg class="ico"><use href="#ob-chat"/></svg>
+                    {{ form.whatsapp }}
+                </div>
                 {% for error in form.whatsapp.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
             </div>
 
-            <div class="form-group">
+            <div class="form-group{% if form.municipio.errors %} has-error{% endif %}" data-campo="municipio">
                 <label for="{{ form.municipio.id_for_label }}">Município onde atua</label>
-                {{ form.municipio }}
+                <div class="ob-input">
+                    <svg class="ico"><use href="#i-pin"/></svg>
+                    {{ form.municipio }}
+                </div>
                 {% for error in form.municipio.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
             </div>
-        </div>
+        </section>
 
-        {# ---------- Seu trabalho ---------- #}
-        <h2 class="form-section">Seu trabalho</h2>
-
-        <div class="form-group">
-            <label for="{{ form.profissao.id_for_label }}">Qual é a sua profissão?</label>
-            {{ form.profissao }}
-            {% for error in form.profissao.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
-
-        <div class="form-group" id="group_profissao_outro" hidden>
-            <label for="{{ form.profissao_outro.id_for_label }}">Qual, exatamente?</label>
-            {{ form.profissao_outro }}
-            {% for error in form.profissao_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
-
-        <div class="form-group">
-            <label id="label_vinculo">Como você trabalha?</label>
-            <div class="option-grid" role="radiogroup" aria-labelledby="label_vinculo">
-                {% for radio in form.vinculo %}
-                <div class="option-card">
-                    {{ radio.tag }}
-                    <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+        {# ================= Etapa 2 ================= #}
+        <section class="ob-step" data-step="2" aria-labelledby="ob-titulo-2">
+            <div class="ob-step-head">
+                <span class="ob-step-icon"><svg class="ico"><use href="#ob-building"/></svg></span>
+                <div>
+                    <h2 class="ob-step-title" id="ob-titulo-2" tabindex="-1">Como é o seu trabalho?</h2>
+                    <p class="ob-step-text">Assim mostramos o que mais combina com a sua rotina.</p>
                 </div>
-                {% endfor %}
             </div>
-            {% for error in form.vinculo.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
 
-        <div class="form-group" id="group_empresa" hidden>
-            <label for="{{ form.empresa.id_for_label }}">Nome da empresa ou do órgão <span class="optional">opcional</span></label>
-            {{ form.empresa }}
-            {% for error in form.empresa.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
-
-        <div class="form-group">
-            <label for="{{ form.volume_mensal.id_for_label }}">Quantos imóveis você analisa por mês? <span class="optional">opcional</span></label>
-            {{ form.volume_mensal }}
-            {% for error in form.volume_mensal.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
-
-        {# ---------- Na plataforma ---------- #}
-        <h2 class="form-section">Na plataforma</h2>
-
-        <div class="form-group">
-            <label id="label_objetivos">O que você quer fazer aqui? <span class="optional">pode marcar mais de um</span></label>
-            <div class="option-grid" role="group" aria-labelledby="label_objetivos">
-                {% for checkbox in form.objetivos %}
-                <div class="option-card">
-                    {{ checkbox.tag }}
-                    <label for="{{ checkbox.id_for_label }}">{{ checkbox.choice_label }}</label>
+            <div class="form-group{% if form.profissao.errors %} has-error{% endif %}" data-campo="profissao">
+                <label for="{{ form.profissao.id_for_label }}">Profissão</label>
+                <div class="ob-input">
+                    <svg class="ico"><use href="#ob-cap"/></svg>
+                    {{ form.profissao }}
                 </div>
-                {% endfor %}
+                {% for error in form.profissao.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
             </div>
-            {% for error in form.objetivos.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
 
-        <div class="form-group" id="group_objetivo_outro" hidden>
-            <label for="{{ form.objetivo_outro.id_for_label }}">Qual outro objetivo?</label>
-            {{ form.objetivo_outro }}
-            {% for error in form.objetivo_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
+            <div class="form-group ob-reveal{% if form.profissao_outro.errors %} has-error{% endif %}" id="group_profissao_outro" data-campo="profissao_outro" hidden>
+                <label for="{{ form.profissao_outro.id_for_label }}">Qual é a sua profissão?</label>
+                {{ form.profissao_outro }}
+                {% for error in form.profissao_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
 
-        <div class="form-group">
-            <label for="{{ form.origem.id_for_label }}">Como conheceu a plataforma? <span class="optional">opcional</span></label>
-            {{ form.origem }}
-            {% for error in form.origem.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
+            <div class="form-group{% if form.vinculo.errors %} has-error{% endif %}" data-campo="vinculo">
+                <label id="label_vinculo">Você trabalha como</label>
+                <div class="ob-cards ob-cards-3" role="radiogroup" aria-labelledby="label_vinculo">
+                    {% for c in form.cartoes_vinculo %}
+                    <div class="ob-card-opt">
+                        {{ c.widget.tag }}
+                        <label for="{{ c.widget.id_for_label }}">
+                            <span class="ob-opt-icon"><svg class="ico"><use href="#{{ c.icone }}"/></svg></span>
+                            <span class="ob-opt-title">{{ c.titulo }}</span>
+                            <span class="ob-opt-check" aria-hidden="true"><svg class="ico"><use href="#ob-tick"/></svg></span>
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% for error in form.vinculo.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
 
-        <div class="form-group" id="group_origem_outro" hidden>
-            <label for="{{ form.origem_outro.id_for_label }}">Onde?</label>
-            {{ form.origem_outro }}
-            {% for error in form.origem_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
-        </div>
+            <div class="form-group ob-reveal" id="group_empresa" data-campo="empresa" hidden>
+                <label for="{{ form.empresa.id_for_label }}">Nome da empresa ou do órgão <span class="optional">opcional</span></label>
+                <div class="ob-input">
+                    <svg class="ico"><use href="#ob-building"/></svg>
+                    {{ form.empresa }}
+                </div>
+            </div>
 
-        <div class="form-group">
-            <label class="check-line" for="{{ form.aceita_contato.id_for_label }}">
+            <div class="form-group" data-campo="volume_mensal">
+                <label id="label_volume">Quantos imóveis você analisa por mês? <span class="optional">opcional</span></label>
+                <div class="ob-pills" role="radiogroup" aria-labelledby="label_volume">
+                    {% for radio in form.volume_mensal %}
+                    <div class="ob-pill">{{ radio.tag }}<label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        {# ================= Etapa 3 ================= #}
+        <section class="ob-step" data-step="3" aria-labelledby="ob-titulo-3">
+            <div class="ob-step-head">
+                <span class="ob-step-icon"><svg class="ico"><use href="#i-layers"/></svg></span>
+                <div>
+                    <h2 class="ob-step-title" id="ob-titulo-3" tabindex="-1">E o que você quer fazer aqui?</h2>
+                    <p class="ob-step-text">Pode marcar mais de um.</p>
+                </div>
+            </div>
+
+            <div class="form-group{% if form.objetivos.errors %} has-error{% endif %}" data-campo="objetivos">
+                <div class="ob-cards ob-cards-2" role="group" aria-label="Objetivos na plataforma">
+                    {% for c in form.cartoes_objetivos %}
+                    <div class="ob-card-opt ob-card-rich">
+                        {{ c.widget.tag }}
+                        <label for="{{ c.widget.id_for_label }}">
+                            <span class="ob-opt-icon"><svg class="ico"><use href="#{{ c.icone }}"/></svg></span>
+                            <span class="ob-opt-text">
+                                <span class="ob-opt-title">{{ c.titulo }}</span>
+                                {% if c.dica %}<span class="ob-opt-hint">{{ c.dica }}</span>{% endif %}
+                            </span>
+                            <span class="ob-opt-check is-square" aria-hidden="true"><svg class="ico"><use href="#ob-tick"/></svg></span>
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% for error in form.objetivos.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group ob-reveal{% if form.objetivo_outro.errors %} has-error{% endif %}" id="group_objetivo_outro" data-campo="objetivo_outro" hidden>
+                <label for="{{ form.objetivo_outro.id_for_label }}">Qual outro objetivo?</label>
+                {{ form.objetivo_outro }}
+                {% for error in form.objetivo_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
+
+            <div class="form-group" data-campo="origem">
+                <label id="label_origem">Como conheceu a plataforma? <span class="optional">opcional</span></label>
+                <div class="ob-pills" role="radiogroup" aria-labelledby="label_origem">
+                    {% for radio in form.origem %}
+                    <div class="ob-pill">{{ radio.tag }}<label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label></div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="form-group ob-reveal{% if form.origem_outro.errors %} has-error{% endif %}" id="group_origem_outro" data-campo="origem_outro" hidden>
+                <label for="{{ form.origem_outro.id_for_label }}">Onde você conheceu?</label>
+                {{ form.origem_outro }}
+                {% for error in form.origem_outro.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+            </div>
+
+            <label class="ob-consent" for="{{ form.aceita_contato.id_for_label }}">
                 {{ form.aceita_contato }}
-                <span>Aceito receber contato da Agropassos sobre a plataforma e seus serviços.</span>
+                <span class="ob-switch" aria-hidden="true"></span>
+                <span class="ob-consent-text">
+                    <strong>Pode falar comigo</strong>
+                    Aceito receber contato da Agropassos sobre a plataforma e seus serviços.
+                </span>
             </label>
-        </div>
+        </section>
 
-        <button type="submit" class="btn btn-gold">Concluir cadastro</button>
+        <div class="ob-actions">
+            <button type="button" class="btn ob-back" data-acao="voltar" hidden>
+                <svg class="ico"><use href="#i-arrow-left"/></svg> Voltar
+            </button>
+            <span class="ob-count" aria-live="polite" hidden></span>
+            <button type="button" class="btn btn-gold ob-next" data-acao="avancar" hidden>
+                Continuar <svg class="ico"><use href="#ob-arrow-right"/></svg>
+            </button>
+            <button type="submit" class="btn btn-gold ob-submit">
+                Concluir cadastro <svg class="ico"><use href="#ob-tick"/></svg>
+            </button>
+        </div>
     </form>
 </div>
 
 <script>
 (function () {
     var form = document.getElementById('onboarding_form');
+    var card = form.closest('.ob-card');
+    var etapas = [].slice.call(form.querySelectorAll('.ob-step'));
+    var stepper = card.querySelector('.ob-stepper');
+    var itens = [].slice.call(stepper.querySelectorAll('.ob-stepper-item'));
+    var btnVoltar = form.querySelector('[data-acao="voltar"]');
+    var btnAvancar = form.querySelector('[data-acao="avancar"]');
+    var btnConcluir = form.querySelector('.ob-submit');
+    var contador = form.querySelector('.ob-count');
     var comEmpresa = {{ vinculos_com_empresa|safe }};
+    var atual = 1;
 
-    function mostrar(groupId, visivel) {
-        document.getElementById(groupId).hidden = !visivel;
+    // ---------- campos que aparecem conforme a resposta ----------
+    function marcado(nome) {
+        var el = form.querySelector('input[name="' + nome + '"]:checked');
+        return el ? el.value : '';
     }
-
-    function valorMarcado(nome) {
-        var marcado = form.querySelector('input[name="' + nome + '"]:checked');
-        return marcado ? marcado.value : '';
+    function mostrar(id, visivel) {
+        var grupo = document.getElementById(id);
+        if (grupo.hidden === !visivel) return;
+        grupo.hidden = !visivel;
+        if (!visivel) limparErro(grupo);
     }
-
-    function atualizar() {
+    function atualizarCondicionais() {
         mostrar('group_profissao_outro', form.elements.profissao.value === 'outro');
-        mostrar('group_origem_outro', form.elements.origem.value === 'outro');
+        mostrar('group_empresa', comEmpresa.indexOf(marcado('vinculo')) !== -1);
         mostrar('group_objetivo_outro', !!form.querySelector('input[name="objetivos"][value="outro"]:checked'));
-        mostrar('group_empresa', comEmpresa.indexOf(valorMarcado('vinculo')) !== -1);
+        mostrar('group_origem_outro', marcado('origem') === 'outro');
     }
 
-    form.addEventListener('change', atualizar);
-    atualizar();
+    // ---------- pílulas opcionais: clicar de novo desmarca ----------
+    form.querySelectorAll('.ob-pill input').forEach(function (input) {
+        input.nextElementSibling.addEventListener('mousedown', function () { input.dataset.estava = input.checked ? '1' : ''; });
+        input.addEventListener('click', function () {
+            if (input.dataset.estava) { input.checked = false; input.dataset.estava = ''; atualizarCondicionais(); }
+        });
+    });
+
+    // ---------- máscara do WhatsApp ----------
+    var whats = form.elements.whatsapp;
+    whats.addEventListener('input', function () {
+        var d = whats.value.replace(/\D/g, '');
+        if (d.length > 11 && d.indexOf('55') === 0) d = d.slice(2);
+        d = d.slice(0, 11);
+        var f = d;
+        if (d.length > 2) f = '(' + d.slice(0, 2) + ') ' + d.slice(2);
+        if (d.length > 6) f = '(' + d.slice(0, 2) + ') ' + d.slice(2, d.length - 4) + '-' + d.slice(-4);
+        whats.value = f;
+    });
+
+    // ---------- validação de cada etapa (as mesmas regras do servidor) ----------
+    var REGRAS = {
+        1: [
+            ['nome', function () { return form.elements.nome.value.trim(); }, 'Conte pra gente como você se chama.'],
+            ['whatsapp', function () { var n = whats.value.replace(/\D/g, ''); return !n || n.length >= 10; }, 'Informe o número com DDD, por exemplo (63) 99999-9999.'],
+            ['municipio', function () { return form.elements.municipio.value; }, 'Escolha o município onde você atua.']
+        ],
+        2: [
+            ['profissao', function () { return form.elements.profissao.value; }, 'Escolha a sua profissão.'],
+            ['profissao_outro', function () { return form.elements.profissao.value !== 'outro' || form.elements.profissao_outro.value.trim(); }, 'Conte pra gente qual é a sua profissão.'],
+            ['vinculo', function () { return marcado('vinculo'); }, 'Escolha como você trabalha.']
+        ],
+        3: [
+            ['objetivos', function () { return form.querySelector('input[name="objetivos"]:checked'); }, 'Marque pelo menos um objetivo.'],
+            ['objetivo_outro', function () { return !form.querySelector('input[name="objetivos"][value="outro"]:checked') || form.elements.objetivo_outro.value.trim(); }, 'Conte pra gente qual é o seu objetivo.'],
+            ['origem_outro', function () { return marcado('origem') !== 'outro' || form.elements.origem_outro.value.trim(); }, 'Conte pra gente como conheceu a plataforma.']
+        ]
+    };
+
+    function grupoDe(campo) { return form.querySelector('[data-campo="' + campo + '"]'); }
+    function limparErro(grupo) {
+        grupo.classList.remove('has-error');
+        grupo.querySelectorAll('.field-error').forEach(function (e) { e.remove(); });
+    }
+    function validar(n) {
+        var primeiro = null;
+        REGRAS[n].forEach(function (r) {
+            var grupo = grupoDe(r[0]);
+            limparErro(grupo);
+            if (!r[1]()) {
+                grupo.classList.add('has-error');
+                var msg = document.createElement('div');
+                msg.className = 'field-error';
+                msg.textContent = r[2];
+                grupo.appendChild(msg);
+                primeiro = primeiro || grupo;
+            }
+        });
+        if (primeiro) {
+            var alvo = primeiro.querySelector('input:not([type=hidden]), select');
+            if (alvo) alvo.focus({ preventScroll: true });
+            primeiro.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        return !primeiro;
+    }
+
+    // ---------- navegação entre as etapas ----------
+    function irPara(n, foco) {
+        atual = n;
+        etapas.forEach(function (e) { e.classList.toggle('is-current', +e.dataset.step === n); });
+        itens.forEach(function (li) {
+            var i = +li.dataset.ir;
+            li.classList.toggle('is-current', i === n);
+            li.classList.toggle('is-done', i < n);
+            if (i === n) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+        });
+        stepper.style.setProperty('--progresso', ((n - 1) / (etapas.length - 1)));
+        btnVoltar.hidden = n === 1;
+        btnAvancar.hidden = n === etapas.length;
+        btnConcluir.hidden = n !== etapas.length;
+        contador.textContent = 'Etapa ' + n + ' de ' + etapas.length;
+        if (foco) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            form.querySelector('#ob-titulo-' + n).focus({ preventScroll: true });
+        }
+    }
+
+    btnAvancar.addEventListener('click', function () { if (validar(atual)) irPara(atual + 1, true); });
+    btnVoltar.addEventListener('click', function () { irPara(atual - 1, true); });
+    itens.forEach(function (li) {
+        li.addEventListener('click', function () {
+            var alvo = +li.dataset.ir;
+            if (alvo < atual) return irPara(alvo, true);
+            for (var i = atual; i < alvo; i++) if (!validar(i)) return irPara(i, false);
+            irPara(alvo, true);
+        });
+    });
+
+    // Enter num campo avança em vez de enviar; o envio confere tudo.
+    form.addEventListener('submit', function (ev) {
+        if (atual < etapas.length) { ev.preventDefault(); btnAvancar.click(); return; }
+        for (var i = 1; i <= etapas.length; i++) {
+            if (!validar(i)) { ev.preventDefault(); irPara(i, false); return; }
+        }
+        btnConcluir.disabled = true;
+        btnConcluir.classList.add('is-loading');
+    });
+
+    form.addEventListener('change', function (ev) {
+        atualizarCondicionais();
+        var grupo = ev.target.closest('.form-group.has-error');
+        if (grupo) limparErro(grupo);
+    });
+    form.addEventListener('input', function (ev) {
+        var grupo = ev.target.closest('.form-group.has-error');
+        if (grupo) limparErro(grupo);
+    });
+
+    // ---------- início ----------
+    form.classList.add('is-wizard');
+    stepper.hidden = false;
+    contador.hidden = false;
+    atualizarCondicionais();
+    var comErro = form.querySelector('.ob-step .has-error');
+    irPara(comErro ? +comErro.closest('.ob-step').dataset.step : 1, false);
 })();
 </script>
 {% endblock %}

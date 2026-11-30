@@ -36,6 +36,27 @@ def normalizar_whatsapp(valor):
 class OnboardingForm(forms.ModelForm):
     OBRIGATORIOS = ('nome', 'municipio', 'profissao', 'vinculo', 'objetivos')
 
+    # Cartões da tela: ícone (símbolo do onboarding.html) e, quando houver,
+    # título curto e dica. Sem título, o cartão usa o rótulo da escolha.
+    CARTOES = {
+        'vinculo': {
+            'autonomo': ('ob-user', '', ''),
+            'empresa': ('ob-building', '', ''),
+            'orgao_publico': ('ob-landmark', '', ''),
+            'banco_cooperativa': ('ob-coins', '', ''),
+            'estudante': ('ob-cap', '', ''),
+        },
+        'objetivos': {
+            'due_diligence': ('ob-search-doc', 'Compra e venda', 'Due diligence do imóvel'),
+            'regularizacao_ambiental': ('ob-leaf', 'Regularização ambiental', 'CAR e PRA'),
+            'credito_rural': ('ob-coins', 'Crédito rural', 'Análise para financiamento'),
+            'licenciamento': ('i-doc', 'Licenciamento', 'Licenças ambientais'),
+            'georreferenciamento': ('ob-target', 'Georreferenciamento', 'SIGEF e limites do imóvel'),
+            'estudar': ('ob-book', 'Estudo e pesquisa', 'Aprender e pesquisar'),
+            'outro': ('ob-plus', 'Outro objetivo', 'Conte pra gente qual'),
+        },
+    }
+
     objetivos = forms.MultipleChoiceField(
         choices=UserProfile.OBJETIVO_CHOICES,
         widget=forms.CheckboxSelectMultiple,
@@ -61,8 +82,8 @@ class OnboardingForm(forms.ModelForm):
             'nome': forms.TextInput(attrs={'autocomplete': 'name', 'autofocus': True}),
             'profissao': forms.Select,
             'vinculo': forms.RadioSelect,
-            'volume_mensal': forms.Select,
-            'origem': forms.Select,
+            'volume_mensal': forms.RadioSelect,
+            'origem': forms.RadioSelect,
         }
         error_messages = {
             'nome': {'required': 'Conte pra gente como você se chama.'},
@@ -77,14 +98,32 @@ class OnboardingForm(forms.ModelForm):
             self.fields[nome].required = True
         # Choices dos selects: troca o "---------" do Django por um texto.
         self.fields['profissao'].choices = [('', 'Selecione a profissão')] + UserProfile.PROFISSAO_CHOICES
-        self.fields['volume_mensal'].choices = [('', 'Prefiro não informar')] + UserProfile.VOLUME_CHOICES
-        self.fields['origem'].choices = [('', 'Prefiro não informar')] + UserProfile.ORIGEM_CHOICES
-        # O RadioSelect de um campo com blank=True traz uma opção vazia.
+        # O RadioSelect de um campo com blank=True traz uma opção vazia
+        # ("---------"): nas pílulas, não marcar nada já é "não informar".
+        self.fields['volume_mensal'].choices = UserProfile.VOLUME_CHOICES
+        self.fields['origem'].choices = UserProfile.ORIGEM_CHOICES
         self.fields['vinculo'].choices = UserProfile.VINCULO_CHOICES
         # Respostas do questionário antigo não são opções: não voltam marcadas.
         if self.instance.objetivos:
             validos = dict(UserProfile.OBJETIVO_CHOICES)
             self.initial['objetivos'] = [o for o in self.instance.objetivos if o in validos]
+
+    def _cartoes(self, campo):
+        cartoes = self.CARTOES[campo]
+        opcoes = []
+        for widget in self[campo]:
+            icone, titulo, dica = cartoes.get(str(widget.data['value']), ('ob-plus', '', ''))
+            opcoes.append({'widget': widget, 'icone': icone,
+                           'titulo': titulo or widget.choice_label, 'dica': dica})
+        return opcoes
+
+    @property
+    def cartoes_vinculo(self):
+        return self._cartoes('vinculo')
+
+    @property
+    def cartoes_objetivos(self):
+        return self._cartoes('objetivos')
 
     def clean_nome(self):
         return ' '.join(self.cleaned_data.get('nome', '').split())
