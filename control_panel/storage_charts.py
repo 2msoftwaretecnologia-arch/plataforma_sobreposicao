@@ -69,9 +69,11 @@ def arc_band(cx, cy, r_out, r_in, start, end):
     )
 
 
-def build_donut(segments, size=220, thickness=34):
-    """`segments`: lista de dicts com `label`, `value` (bytes) e `color`.
-    Devolve os setores com caminho, percentual e tamanho formatado."""
+def build_donut(segments, size=220, thickness=34, fmt=None):
+    """`segments`: lista de dicts com `label`, `value` e `color`. `fmt`
+    formata o valor (padrão: bytes). Devolve os setores com caminho,
+    percentual e valor formatado."""
+    fmt = fmt or format_bytes_br
     total = sum(max(s['value'], 0) for s in segments)
     if total <= 0:
         return None
@@ -90,7 +92,7 @@ def build_donut(segments, size=220, thickness=34):
             'percent': format_percent_br(share * 100),
             'percent_raw': share * 100,
             'percent_css': _n(share * 100),
-            'size': format_bytes_br(value),
+            'size': fmt(value),
             'path': arc_band(cx, cy, r_out, r_in, angle, angle + sweep) if sweep > 0.05 else '',
         })
         slices.append(item)
@@ -100,7 +102,7 @@ def build_donut(segments, size=220, thickness=34):
         'size': size,
         'center': _n(cx),
         'slices': slices,
-        'total': format_bytes_br(total),
+        'total': fmt(total),
     }
 
 
@@ -159,9 +161,9 @@ def _byte_unit(max_bytes):
 
 
 def build_time_chart(series, kind='percent', width=720, height=360, chart_id='chart',
-                     thresholds=()):
-    """`series`: lista de (data, valor) já em ordem. `kind` = 'percent' (0–100)
-    ou 'bytes' (eixo em GB/MB, começando em zero)."""
+                     thresholds=(), fmt=None):
+    """`series`: lista de (data, valor) já em ordem. `kind` = 'percent' (0–100),
+    'bytes' (eixo em GB/MB) ou 'count' (inteiros; `fmt` formata a dica)."""
     if len(series) < 2:
         return None
 
@@ -174,6 +176,10 @@ def build_time_chart(series, kind='percent', width=720, height=360, chart_id='ch
         y_max = 100
         unit, factor = '%', 1
         step = 25
+    elif kind == 'count':
+        unit, factor = '', 1
+        step = max(1, math.ceil(_nice_step(max(values) / 4)))
+        y_max = step * max(1, math.ceil(max(values) * 1.08 / step))
     else:
         unit, factor = _byte_unit(max(values))
         scaled_max = max(values) / factor
@@ -196,7 +202,8 @@ def build_time_chart(series, kind='percent', width=720, height=360, chart_id='ch
             'x': round(x_for(day), 2),
             'y': round(y_for(value), 2),
             'label': day.strftime('%d/%m/%Y'),
-            'value': format_percent_br(value) if kind == 'percent' else format_bytes_br(value),
+            'value': (fmt or (format_percent_br if kind == 'percent' else
+                              format_bytes_br if kind == 'bytes' else str))(value),
         })
 
     line = 'M' + ' L'.join(f"{_n(p['x'])} {_n(p['y'])}" for p in points)
@@ -208,6 +215,8 @@ def build_time_chart(series, kind='percent', width=720, height=360, chart_id='ch
     while tick <= y_max + 1e-9:
         if kind == 'percent':
             label = f"{int(tick)}%"
+        elif kind == 'count':
+            label = str(int(tick))
         else:
             scaled = tick / factor
             label = (f"{scaled:g}".replace('.', ',') + f" {unit}") if tick else '0'

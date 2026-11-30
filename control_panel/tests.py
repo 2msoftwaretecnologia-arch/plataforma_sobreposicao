@@ -129,3 +129,28 @@ class StorageChartsTests(SimpleTestCase):
         self.assertEqual(forecast_full(samples[::-1][:1], 50 * gb, t0)['state'], 'sem_dados')
         flat = [(t0.replace(day=d), 100 * gb) for d in (1, 2, 3)]
         self.assertEqual(forecast_full(flat, 50 * gb, t0)['state'], 'estavel')
+
+
+class UserStatsTests(SimpleTestCase):
+    def test_last_seen_and_activity(self):
+        from datetime import datetime, timedelta, timezone as tz
+        from .user_stats import activity_level, last_seen
+        now = datetime(2026, 11, 30, 12, tzinfo=tz.utc)
+        self.assertEqual(last_seen(None, now), 'Nunca entrou')
+        self.assertEqual(last_seen(now - timedelta(days=1), now), 'Há 1 dia')
+        self.assertEqual(last_seen(now - timedelta(days=65), now), 'Há 2 meses')
+        self.assertEqual(activity_level(now - timedelta(days=3), now), 'semana')
+        self.assertEqual(activity_level(now - timedelta(days=20), now), 'mes')
+        self.assertEqual(activity_level(now - timedelta(days=40), now), 'inativo')
+
+    def test_cumulative_series_and_segments(self):
+        from collections import Counter
+        from datetime import date
+        from .user_stats import _cumulative_series, _segments
+        series = _cumulative_series([date(2026, 11, 1), date(2026, 11, 3), date(2026, 11, 3)], date(2026, 11, 4))
+        self.assertEqual([v for _, v in series], [1, 1, 3, 3])
+        self.assertEqual(len(_cumulative_series([date(2026, 11, 4)], date(2026, 11, 4))), 2)
+        segs = _segments(Counter({'a': 5, 'b': 4, 'c': 3, 'd': 2, 'e': 1, 'f': 1, 'g': 1, '': 2}), {'a': 'A'})
+        self.assertEqual(segs[0]['label'], 'A')
+        self.assertEqual([s['label'] for s in segs[-2:]], ['Outros', 'Não informado'])
+        self.assertEqual(segs[-2]['value'], 2)

@@ -1,68 +1,285 @@
 {% extends 'control_panel/base_dashboard.html' %}
+{% load static %}
 
 {% block title %}Usuários — Painel Administrativo{% endblock %}
 
-{% block body_class %}access-management-page{% endblock %}
+{% block body_class %}viz-page users-page access-management-page{% endblock %}
 
 {% block content %}
-<div class="page-header">
-    <div><span class="access-eyebrow">PESSOAS E PERMISSÕES</span><h1>Usuários</h1><p class="access-page-description">Gerencie sua equipe e o acesso às bases da empresa.</p></div>
+<link rel="stylesheet" href="{% static 'control_panel/css/charts.css' %}">
+
+<div class="st-header">
+    <div>
+        <h1>Usuários</h1>
+        <p class="st-subtitle">
+            <strong>{{ stats.total }}</strong> cadastrado{{ stats.total|pluralize }}
+            · {{ stats.admins }} administrador{{ stats.admins|pluralize:"es" }}
+            · equipe e acesso às bases
+        </p>
+    </div>
+    <a href="#lista-usuarios" class="st-refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        Encontrar usuário
+    </a>
 </div>
 
-<div class="cards-row">
-    <div class="card">
-        <span class="card-label">Total de usuários cadastrados</span>
-        <span class="card-value">{{ total_usuarios }}</span>
-    </div>
+{# ---------- Indicadores ---------- #}
+<div class="us-kpis">
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Usuários cadastrados</span>
+        <span class="st-kpi-value">{{ stats.total }}</span>
+        <span class="st-kpi-foot">{{ stats.admins }} administrador{{ stats.admins|pluralize:"es" }}</span>
+        {% if stats.spark_total %}
+        <svg class="st-spark" viewBox="0 0 {{ stats.spark_total.width }} {{ stats.spark_total.height }}" preserveAspectRatio="none" aria-hidden="true">
+            <path d="{{ stats.spark_total.area }}" class="sp-area"/><path d="{{ stats.spark_total.line }}" class="sp-line"/>
+        </svg>
+        {% endif %}
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Novos nos últimos 30 dias</span>
+        <span class="st-kpi-value">
+            {{ stats.novos_30 }}
+            {% if stats.novos_delta > 0 %}<span class="us-delta up">▲ {{ stats.novos_delta }}</span>
+            {% elif stats.novos_delta < 0 %}<span class="us-delta down">▼ {{ stats.novos_delta|stringformat:"d"|cut:"-" }}</span>{% endif %}
+        </span>
+        <span class="st-kpi-foot">
+            {% if stats.novos_delta > 0 %}a mais que nos 30 dias anteriores
+            {% elif stats.novos_delta < 0 %}a menos que nos 30 dias anteriores
+            {% else %}o mesmo que nos 30 dias anteriores{% endif %}
+        </span>
+    </section>
+
+    <section class="st-card st-kpi us-kpi-ring">
+        <span class="st-kpi-label">Ativos nos últimos 30 dias</span>
+        <div class="us-kpi-row">
+            <div>
+                <span class="st-kpi-value">{{ stats.ativos_30 }}</span>
+                <span class="st-kpi-foot">de {{ stats.total }} entraram</span>
+            </div>
+            <span class="us-ring" style="--p: {{ stats.ativos_css }}; --ring: var(--series-1)" aria-label="{{ stats.ativos_pct }} da base">
+                <span>{{ stats.ativos_pct }}</span>
+            </span>
+        </div>
+    </section>
+
+    <section class="st-card st-kpi us-kpi-ring">
+        <span class="st-kpi-label">Cadastro completo</span>
+        <div class="us-kpi-row">
+            <div>
+                <span class="st-kpi-value">{{ stats.completos_total }}</span>
+                <span class="st-kpi-foot">{{ stats.pendentes }} pendente{{ stats.pendentes|pluralize }}</span>
+            </div>
+            <span class="us-ring" style="--p: {{ stats.completos_css }}; --ring: var(--series-3)" aria-label="{{ stats.completos_pct }} com cadastro completo">
+                <span>{{ stats.completos_pct }}</span>
+            </span>
+        </div>
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Buscas nos últimos 30 dias</span>
+        <span class="st-kpi-value">{{ stats.buscas_30 }}</span>
+        <span class="st-kpi-foot">{{ stats.buscas_por_ativo }} por usuário ativo</span>
+        {% if stats.spark_buscas %}
+        <svg class="st-spark" viewBox="0 0 {{ stats.spark_buscas.width }} {{ stats.spark_buscas.height }}" preserveAspectRatio="none" aria-hidden="true">
+            <path d="{{ stats.spark_buscas.area }}" class="sp-area sp-violet"/><path d="{{ stats.spark_buscas.line }}" class="sp-line sp-violet"/>
+        </svg>
+        {% endif %}
+    </section>
 </div>
 
-<section class="card access-group-manager" aria-labelledby="access-groups-title">
-    <div class="access-group-overview">
-        <div class="access-policy-heading">
-            <span class="access-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m3 10v-3a6 6 0 0 0-3-5"/></svg></span>
-            <div><span class="access-eyebrow">ORGANIZE OS ACESSOS</span><h2 id="access-groups-title">Grupos de acesso</h2></div>
+<div class="st-grid st-grid-wide">
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Crescimento da base</h2>
+            <span class="st-card-note">Total de usuários cadastrados, dia a dia</span>
         </div>
-        <p>Reúna pessoas com as mesmas permissões. Use <strong>Funcionários</strong> para sua equipe e crie outros grupos conforme precisar.</p>
-        <div class="access-group-catalog" aria-label="Grupos disponíveis">
-            {% for grupo in grupos_acesso %}<span class="access-group-chip"><span class="access-dot" aria-hidden="true"></span>{{ grupo.name }}</span>{% empty %}<span class="access-help">Crie seu primeiro grupo ao lado.</span>{% endfor %}
+        {% if stats.growth_chart %}
+            {% include 'control_panel/partials/storage_time_chart.html' with chart=stats.growth_chart variant='blue' %}
+        {% else %}
+            <p class="st-empty">Ainda não há usuários suficientes para mostrar a evolução.</p>
+        {% endif %}
+    </section>
+
+    <section class="st-card">
+        <div class="st-card-head"><h2>Engajamento</h2><span class="st-card-note">Pelo último acesso</span></div>
+        {% if stats.engagement_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.engagement_donut center_value=stats.ativos_pct center_label="ativos no mês" donut_id="donut-engajamento" %}
+        {% else %}
+            <p class="st-empty">Nenhum usuário cadastrado.</p>
+        {% endif %}
+    </section>
+</div>
+
+<div class="st-grid st-grid-wide">
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Buscas por dia</h2>
+            <span class="st-card-note">Últimos 30 dias · todas as pessoas</span>
         </div>
-        <p class="access-admin-note">Os grupos liberam acesso às bases. O acesso administrativo é gerenciado separadamente.</p>
+        {% include 'control_panel/partials/storage_time_chart.html' with chart=stats.search_chart variant='violet' %}
+    </section>
+
+    <section class="st-card">
+        <div class="st-card-head"><h2>Quem mais usa</h2><span class="st-card-note">Buscas em 30 dias</span></div>
+        {% if stats.top_users %}
+        <ol class="us-top">
+            {% for u in stats.top_users %}
+            <li>
+                <span class="us-rank">{{ forloop.counter }}</span>
+                <span class="us-avatar" style="--av: {{ u.color }}" aria-hidden="true">{{ u.initial }}</span>
+                <span class="us-top-text">
+                    <strong>{{ u.username }}</strong>
+                    <small>Última busca: {{ u.last|lower }}</small>
+                </span>
+                <span class="us-top-num">
+                    <span class="us-ring us-ring-sm" style="--p: {{ u.share_css }}; --ring: {{ u.color }}" aria-hidden="true"></span>
+                    <span><strong>{{ u.count }}</strong><small>{{ u.share }} do total</small></span>
+                </span>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+            <p class="st-empty">Ninguém fez buscas nos últimos 30 dias.</p>
+        {% endif %}
+    </section>
+</div>
+
+<div class="us-donuts">
+    <section class="st-card">
+        <div class="st-card-head"><h2>Profissões</h2></div>
+        {% if stats.profissao_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.profissao_donut center_value=stats.total center_label="usuários" donut_id="donut-profissao" %}
+        {% endif %}
+    </section>
+    <section class="st-card">
+        <div class="st-card-head"><h2>Objetivo na plataforma</h2></div>
+        {% if stats.objetivo_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.objetivo_donut center_value=stats.total center_label="usuários" donut_id="donut-objetivo" %}
+        {% endif %}
+    </section>
+    <section class="st-card">
+        <div class="st-card-head"><h2>Situação do cadastro</h2></div>
+        {% if stats.status_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.status_donut center_value=stats.completos_pct center_label="completos" donut_id="donut-status" %}
+        {% endif %}
+    </section>
+</div>
+
+{# ---------- Grupos de acesso ---------- #}
+<section class="st-card us-groups" aria-labelledby="access-groups-title">
+    <div class="us-groups-info">
+        <div class="st-card-head">
+            <h2 id="access-groups-title">Grupos de acesso</h2>
+            <span class="st-card-note">Liberam o acesso às bases</span>
+        </div>
+        <p class="us-muted-p">Reúna pessoas com as mesmas permissões. Use <strong>Funcionários</strong> para sua equipe e crie outros grupos conforme precisar. O acesso administrativo é gerenciado separadamente.</p>
+        <div class="us-group-list">
+            {% for grupo in grupos_acesso %}
+            <a class="us-group{% if filtros.grupo == grupo.pk|stringformat:'d' %} active{% endif %}" href="?grupo={{ grupo.pk }}#lista-usuarios" title="Ver membros de {{ grupo.name }}">
+                <span class="us-group-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6m3 9v-2a6 6 0 0 0-3-5"/></svg>
+                </span>
+                <span class="us-group-text">
+                    <strong>{{ grupo.name }}</strong>
+                    <small>{{ grupo.membros }} membro{{ grupo.membros|pluralize }}</small>
+                </span>
+            </a>
+            {% empty %}
+            <p class="st-empty">Nenhum grupo ainda. Crie o primeiro ao lado.</p>
+            {% endfor %}
+        </div>
     </div>
-    <form method="post" action="{% url 'control_panel:grupo_criar' %}" class="access-create-group">
+    <form method="post" action="{% url 'control_panel:grupo_criar' %}" class="us-group-form">
         {% csrf_token %}
         <label for="access-group-name">Criar novo grupo</label>
-        <p class="access-help" id="access-group-name-help">Escolha um nome que identifique as pessoas.</p>
+        <p class="us-muted-p" id="access-group-name-help">Escolha um nome que identifique as pessoas.</p>
         <input id="access-group-name" name="nome" maxlength="150" required placeholder="Ex.: Parceiros ou Consultores" aria-describedby="access-group-name-help">
-        <button type="submit" class="access-button"><span aria-hidden="true">+</span> Criar grupo</button>
+        <button type="submit" class="st-refresh"><span aria-hidden="true">+</span> Criar grupo</button>
     </form>
 </section>
-<div class="card table-card">
+
+{# ---------- Lista ---------- #}
+<section class="st-card us-list" id="lista-usuarios">
+    <div class="st-card-head">
+        <h2>Todos os usuários</h2>
+        <span class="st-card-note">
+            {% if filtros.ativos %}{{ total_filtrado }} de {{ stats.total }} usuário{{ stats.total|pluralize }}
+            · <a href="?ordem={{ filtros.ordem }}#lista-usuarios">limpar filtros</a>
+            {% else %}{{ total_filtrado }} usuário{{ total_filtrado|pluralize }}{% endif %}
+        </span>
+    </div>
+
+    <form method="get" class="us-filters" action="#lista-usuarios">
+        <label class="us-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="sr-only">Buscar</span>
+            <input type="search" name="q" value="{{ filtros.q }}" placeholder="Buscar por nome ou e-mail">
+        </label>
+        <label class="us-select"><span class="sr-only">Situação</span>
+            <select name="status">
+                <option value="">Todas as situações</option>
+                {% for valor, rotulo in status_opcoes %}<option value="{{ valor }}" {% if filtros.status == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="us-select"><span class="sr-only">Grupo</span>
+            <select name="grupo">
+                <option value="">Todos os grupos</option>
+                <option value="sem" {% if filtros.grupo == 'sem' %}selected{% endif %}>Sem grupo</option>
+                {% for grupo in grupos_acesso %}<option value="{{ grupo.pk }}" {% if filtros.grupo == grupo.pk|stringformat:'d' %}selected{% endif %}>{{ grupo.name }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="us-select"><span class="sr-only">Ordenar por</span>
+            <select name="ordem">
+                {% for valor, rotulo in ordem_opcoes %}<option value="{{ valor }}" {% if filtros.ordem == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="st-refresh">Filtrar</button>
+    </form>
+
     {% if usuarios %}
     <div class="table-scroll">
-        <table class="users-table access-users-table">
+        <table class="us-table">
             <thead>
                 <tr>
                     <th>Usuário</th>
                     <th>Perfil</th>
-                    <th>Cadastrado em</th>
-                    <th>Status</th><th>Grupos de acesso</th>
+                    <th>Situação</th>
+                    <th>Último acesso</th>
+                    <th class="num">Buscas (total)</th>
+                    <th>Grupos de acesso</th>
                 </tr>
             </thead>
             <tbody>
                 {% for usuario in usuarios %}
                 <tr>
-                    <td class="users-table-name"><span class="access-user-identity"><span class="access-avatar" aria-hidden="true">{{ usuario.username|slice:":1"|upper }}</span><span>{{ usuario.username }}<span class="access-user-email">{{ usuario.email|default:"Sem e-mail" }}</span></span></span></td>
-                    <td><span class="access-profile-primary">{{ usuario.profile.profissao_exibicao|default:"—" }}</span><span class="access-profile-secondary">{{ usuario.profile.objetivo_exibicao|default:"—" }}</span></td>
-                    <td>{{ usuario.date_joined|date:"d/m/Y H:i" }}</td>
                     <td>
+                        <div class="us-identity">
+                            <span class="us-avatar" style="--av: {{ usuario.avatar_color }}" aria-hidden="true">{{ usuario.username|slice:":1"|upper }}</span>
+                            <span class="us-identity-text">
+                                <strong>{{ usuario.username }}</strong>
+                                <small>{{ usuario.email|default:"Sem e-mail" }}</small>
+                                <small class="us-joined">Desde {{ usuario.date_joined|date:"d/m/Y" }}</small>
+                            </span>
+                        </div>
+                    </td>
+                    <td data-label="Perfil">
+                        <div><span class="us-profile">{{ usuario.profile.profissao_exibicao|default:"—" }}</span>
+                        <small class="us-profile-2">{{ usuario.profile.objetivo_exibicao|default:"" }}</small></div>
+                    </td>
+                    <td data-label="Situação">
                         {% if usuario.is_staff %}
-                        <span class="status-badge status-staff">Administrador</span>
+                        <span class="us-pill us-pill-admin">Administrador</span>
                         {% elif usuario.profile.onboarding_completo %}
-                        <span class="status-badge status-seguro">Completo</span>
+                        <span class="us-pill us-pill-ok">Completo</span>
                         {% else %}
-                        <span class="status-badge status-quase_cheio">Onboarding pendente</span>
+                        <span class="us-pill us-pill-pending">Onboarding pendente</span>
                         {% endif %}
                     </td>
+                    <td data-label="Acesso">
+                        <span class="us-seen us-seen-{{ usuario.activity }}"><i aria-hidden="true"></i>{{ usuario.last_seen }}</span>
+                    </td>
+                    <td class="num" data-label="Buscas"><strong class="us-count">{{ usuario.num_buscas }}</strong></td>
                     <td class="access-user-groups">
                         <details class="access-user-editor">
                             <summary><span class="access-user-group-summary">
@@ -71,6 +288,7 @@
                             </span><span class="access-edit-label">Gerenciar acesso <span aria-hidden="true">⌄</span></span></summary>
                             <form method="post" action="{% url 'control_panel:usuario_grupos' usuario.pk %}" class="access-user-form">
                                 {% csrf_token %}
+                                <input type="hidden" name="voltar" value="{{ request.get_full_path }}">
                                 <fieldset class="access-group-fieldset"><legend>Grupos de {{ usuario.username }}</legend>
                                     <div class="access-options">
                                     {% for grupo in grupos_acesso %}
@@ -88,19 +306,18 @@
         </table>
     </div>
     {% else %}
-    <p class="empty-state">Nenhum usuário cadastrado ainda.</p>
+    <p class="st-empty">Nenhum usuário encontrado{% if filtros.ativos %} com esses filtros{% endif %}.</p>
     {% endif %}
 
     {% if page_obj.has_other_pages %}
-    <div class="buscas-paginacao">
-        {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}">&laquo; Anterior</a>
-        {% endif %}
+    <nav class="us-pages" aria-label="Páginas">
+        {% if page_obj.has_previous %}<a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}#lista-usuarios">‹ Anterior</a>{% endif %}
         <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
-        {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}">Próxima &raquo;</a>
-        {% endif %}
-    </div>
+        {% if page_obj.has_next %}<a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}#lista-usuarios">Próxima ›</a>{% endif %}
+    </nav>
     {% endif %}
-</div>
+</section>
+
+<div class="st-tooltip" role="tooltip" hidden></div>
+<script src="{% static 'control_panel/js/charts.js' %}" defer></script>
 {% endblock %}

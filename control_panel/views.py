@@ -2,11 +2,12 @@ from django.contrib import messages
 from django.contrib.auth.models import User, Group
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from analysis.models import SearchHistory
@@ -15,7 +16,7 @@ from analysis.services.view_services.result_map_formatter import format_data_map
 from kernel.utils import cached_model_count, reset_db
 
 from . import storage_charts as charts
-from . import utils
+from . import user_stats, utils
 from .bases_config import BASES_CONFIG, get_bases_config, get_toggleable_fields
 from .column_toggle_service import get_active_map_for_layer, set_field_active
 from .layer_registry import LAYER_REGISTRY
@@ -156,18 +157,27 @@ def armazenamento_refresh_view(request):
 
 
 def usuarios_view(request):
-    usuarios_qs = User.objects.select_related('profile').prefetch_related('groups').order_by('-date_joined')
+    now = timezone.now()
+    usuarios_qs, filtros = user_stats.filter_users(request.GET)
     paginator = Paginator(usuarios_qs, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
-
     for usuario in page_obj:
-        usuario.access_group_ids = {g.pk for g in usuario.groups.all()}
+        user_stats.decorate_user(usuario, now)
+
+    params = request.GET.copy()
+    params.pop('page', None)
     context = {
-        'grupos_acesso': Group.objects.filter(permissions__isnull=True).distinct().order_by('name'),
+        'grupos_acesso': (Group.objects.filter(permissions__isnull=True).distinct()
+                          .annotate(membros=Count('user', distinct=True)).order_by('name')),
         'active_nav': 'usuarios',
         'usuarios': page_obj,
         'page_obj': page_obj,
-        'total_usuarios': paginator.count,
+        'total_filtrado': paginator.count,
+        'filtros': filtros,
+        'status_opcoes': [(k, v[0]) for k, v in user_stats.STATUS_FILTROS.items()],
+        'ordem_opcoes': [(k, v[0]) for k, v in user_stats.ORDENS.items()],
+        'querystring': params.urlencode(),
+        'stats': user_stats.build_users_dashboard(now),
     }
     return render(request, 'control_panel/usuarios.html', context)
 
@@ -393,7 +403,10 @@ def usuario_grupos_view(request, pk):
         return HttpResponseBadRequest('Grupo inválido.')
     user.groups.remove(*available)
     user.groups.add(*selected)
-    messages.success(request, 'Grupos de acesso do usuário atualizados.')
+    messages.success(request, f'Grupos de acesso de {user.username} atualizados.')
+    voltar = request.POST.get('voltar', '')
+    if voltar.startswith(reverse('control_panel:usuarios')) and url_has_allowed_host_and_scheme(voltar, None):
+        return redirect(voltar)
     return redirect('control_panel:usuarios')
 
 

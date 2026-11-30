@@ -1,4 +1,4 @@
-// Dicas ao passar o mouse nos gráficos da tela de Armazenamento.
+// Dicas ao passar o mouse nos gráficos do painel (Armazenamento e Usuários).
 (function () {
     'use strict';
 

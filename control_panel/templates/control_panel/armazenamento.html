@@ -2,10 +2,10 @@
 {% load static %}
 
 {% block title %}Armazenamento — Painel Administrativo{% endblock %}
-{% block body_class %}storage-page{% endblock %}
+{% block body_class %}viz-page{% endblock %}
 
 {% block content %}
-<link rel="stylesheet" href="{% static 'control_panel/css/storage.css' %}">
+<link rel="stylesheet" href="{% static 'control_panel/css/charts.css' %}">
 
 <div class="st-header">
     <div>
@@ -215,5 +215,5 @@
 </section>
 
 <div class="st-tooltip" role="tooltip" hidden></div>
-<script src="{% static 'control_panel/js/storage.js' %}" defer></script>
+<script src="{% static 'control_panel/js/charts.js' %}" defer></script>
 {% endblock %}
