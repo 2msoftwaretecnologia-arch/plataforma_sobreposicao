@@ -1013,6 +1013,7 @@ a.st-refresh { text-decoration: none; }
 }
 .db-source-api { background: #f0ecfd; color: #5b3fc4; }
 .db-source-arquivo { background: #e6f7f2; color: #087a62; }
+.db-source-antigo { background: #f1f3f6; color: var(--ink-3); text-transform: none; letter-spacing: 0; font-weight: 600; }
 
 .db-cell strong { font-variant-numeric: tabular-nums; font-weight: 600; }
 .db-cell { font-variant-numeric: tabular-nums; color: var(--ink-2); min-width: 0; }
