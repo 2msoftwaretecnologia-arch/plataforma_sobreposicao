@@ -93,6 +93,7 @@ propriedade é opcional e fica na gaveta "Analisar propriedade".
                     <span class="ex-menu-sep" role="presentation">Outras entradas</span>
                     <a href="{% url 'upload_zip_car' %}?interface=3d">Tour 3D do SICAR</a>
                     <a href="{% url 'upload_zip_car' %}?interface=simples">Mapa 2D do CAR</a>
+                    {% if user.is_staff %}<a href="{% url 'control_panel:home' %}">Painel de controle</a>{% endif %}
                     <form method="post" action="{% url 'authentication:logout' %}">
                         {% csrf_token %}
                         <button type="submit">Sair</button>
@@ -114,6 +115,7 @@ propriedade é opcional e fica na gaveta "Analisar propriedade".
                 <div>
                     <h2>Análise de propriedade</h2>
                     <p>Opcional: cruza a área com as bases ambientais e fundiárias do Tocantins.</p>
+                    {% if user.is_staff %}<a class="ex-drawer-admin" href="{% url 'control_panel:home' %}">Ir para o painel de controle &rarr;</a>{% endif %}
                 </div>
                 <button type="button" class="ex-icon-btn" id="ex_drawer_close" aria-label="Fechar">
                     <svg class="ico" aria-hidden="true"><use href="#i-close"/></svg>

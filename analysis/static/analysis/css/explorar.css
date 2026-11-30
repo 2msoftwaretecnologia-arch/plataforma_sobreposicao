@@ -562,6 +562,17 @@ html, body.ex-page {
   color: var(--ink-500);
 }
 
+.ex-drawer-admin {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--green-800, var(--green-900));
+  text-decoration: none;
+}
+
+.ex-drawer-admin:hover { text-decoration: underline; }
+
 .ex-icon-btn {
   display: grid;
   place-items: center;

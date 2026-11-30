@@ -42,6 +42,7 @@
         <nav class="panel-nav" aria-label="Navegação">
             <a href="{% url 'localizacoes_kmz' %}">Localizações (KMZ)</a>
             <a href="{% url 'historico' %}">Meu histórico</a>
+            {% if user.is_staff %}<a href="{% url 'control_panel:home' %}">Painel de controle</a>{% endif %}
             <form method="post" action="{% url 'authentication:logout' %}">
                 {% csrf_token %}
                 <button type="submit">Sair</button>
