@@ -19,6 +19,7 @@ from analysis.services.view_services import imagery_service as svc
 from analysis.services.view_services import raster_tiles as rt
 from analysis.services.view_services import land_use_service as lu
 from analysis.services.view_services import report_service
+from analysis.services.view_services import timeline_service as ts
 
 WMS_CAPABILITIES = b"""<?xml version="1.0"?>
 <WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms">
@@ -1295,6 +1296,179 @@ class CoordinatesInputTests(SimpleTestCase):
         ]:
             with self.assertRaisesRegex(CoordinatesInputError, msg):
                 self._parse(text)
+
+
+class TimelineServiceTests(SimpleTestCase):
+    """Linha do tempo do relatório (timeline_service.py), sem rede."""
+
+    GJ = LandUseComparisonTests.GJ
+
+    def setUp(self):
+        cache.clear()
+
+    @staticmethod
+    def _cena(id_, platform='landsat-5', date='2004-07-10', cloud=0):
+        """Passagem com uma cena só (`id_`)."""
+        return {'ids': [id_], 'platform': platform, 'date': date, 'cloud': cloud}
+
+    def test_sensor_by_year_and_valid_range(self):
+        self.assertEqual(ts.sensor_do_ano(2015), ts.LANDSAT)
+        self.assertEqual(ts.sensor_do_ano(2016), ts.SENTINEL2)
+        self.assertTrue(ts.ano_valido(1984))
+        self.assertFalse(ts.ano_valido(1983))
+        self.assertFalse(ts.ano_valido(ts.ano_corrente() + 1))
+        self.assertEqual(ts.anos_sugeridos()[-1], ts.ano_corrente())
+
+    def test_clean_fraction_from_quality_bands(self):
+        # Landsat: 1 sem dado (bit 0), 1 nuvem (bit 3), 2 limpos (bit 6).
+        qa = np.array([[1, 8], [64, 64]], dtype=np.uint16)
+        cheia = np.full((2, 2), 255)
+        self.assertEqual(ts.mascara_limpa(ts.LANDSAT, qa, cheia).tolist(), [[False, False], [True, True]])
+        # Faixa sem dado do Landsat 7 vem zerada na máscara do servidor.
+        self.assertEqual(ts.mascara_limpa(ts.LANDSAT, qa, np.array([[255, 255], [0, 255]])).sum(), 1)
+        # Sentinel-2: SCL 4 vegetação e 5 solo limpos; 9 nuvem; 0 sem dado.
+        scl = np.array([[4, 5], [9, 0]], dtype=np.uint8)
+        self.assertEqual(ts.mascara_limpa(ts.SENTINEL2, scl, cheia).tolist(), [[True, True], [False, False]])
+
+    def test_scenes_of_the_same_pass_are_joined(self):
+        features = [
+            {'id': 'LT05_L2SP_222067_19900603_02_T1', 'properties': {'datetime': '1990-06-03T12:50:00Z', 'platform': 'landsat-5', 'eo:cloud_cover': 15}},
+            {'id': 'LT05_L2SP_222068_19900603_02_T1', 'properties': {'datetime': '1990-06-03T12:51:00Z', 'platform': 'landsat-5', 'eo:cloud_cover': 5}},
+            {'id': 'LT05_L2SP_222067_19900126_02_T1', 'properties': {'datetime': '1990-01-26T12:50:00Z', 'platform': 'landsat-5', 'eo:cloud_cover': 9}},
+        ]
+        with patch.object(svc, '_pc_search', return_value=features):
+            passagens = ts._buscar(ts.LANDSAT, 1990, '01-01', '12-31', (0, 0, 1, 1))
+        self.assertEqual([p['date'] for p in passagens], ['1990-06-03', '1990-01-26'])
+        self.assertEqual(passagens[0]['ids'], ['LT05_L2SP_222068_19900603_02_T1', 'LT05_L2SP_222067_19900603_02_T1'])
+        self.assertEqual(passagens[0]['cloud'], 5)
+        # Cada cena cobre metade da propriedade; juntas, tudo.
+        metades = {'a': np.array([[True, False]]), 'b': np.array([[False, True]])}
+        with patch.object(ts, '_amostra_limpa', side_effect=lambda s, id_, caixa: metades[id_]):
+            self.assertEqual(ts._conferir(ts.LANDSAT, {'ids': ['a', 'b']}, None), 1.0)
+            self.assertEqual(ts._conferir(ts.LANDSAT, {'ids': ['a']}, None), 0.5)
+        with patch.object(ts, '_amostra_limpa', return_value=None):
+            self.assertIsNone(ts._conferir(ts.LANDSAT, {'ids': ['a', 'b']}, None))
+
+    def test_photo_of_a_pass_overlays_scenes(self):
+        def webp(cor, lado):
+            im = Image.new('RGBA', (ts.LADO_PX, ts.LADO_PX))
+            im.paste(Image.new('RGBA', (ts.LADO_PX // 2, ts.LADO_PX), cor), (0 if lado == 'esq' else ts.LADO_PX // 2, 0))
+            out = io.BytesIO()
+            im.save(out, format='WEBP', lossless=True)
+            return http_response(content=out.getvalue(), content_type='image/webp')
+        respostas = {'a': webp((255, 0, 0, 255), 'esq'), 'b': webp((0, 0, 255, 255), 'dir')}
+        with patch.object(ts, '_pedido', side_effect=lambda s, id_, *a: respostas[id_]):
+            url, vazio = ts._foto(ts.SENTINEL2, {'ids': ['a', 'b']}, (0, 0, 1, 1))
+        self.assertEqual(vazio, 0)
+        import base64
+        foto = Image.open(io.BytesIO(base64.b64decode(url.split(',', 1)[1]))).convert('RGBA')
+        # Esquerda vermelha (cena "a"), direita azul (cena "b"); o WEBP tem perda.
+        esq, dir_ = foto.getpixel((10, 10)), foto.getpixel((ts.LADO_PX - 10, 10))
+        self.assertTrue(esq[0] > 240 and esq[2] < 15)
+        self.assertTrue(dir_[2] > 240 and dir_[0] < 15)
+
+    def test_first_clean_scene_wins_and_whole_year_is_fallback(self):
+        seca = [self._cena('a'), self._cena('b')]
+        ano = [self._cena('a'), self._cena('c', date='2004-03-01')]
+        fracoes = {'a': 0.6, 'b': 0.7, 'c': 1.0}
+        with patch.object(ts, '_buscar', side_effect=[seca, ano]) as buscar, \
+                patch.object(ts, '_conferir', side_effect=lambda s, c, caixa: fracoes[c['ids'][0]]) as conferir:
+            cena, fracao = ts.escolher_cena(ts.LANDSAT, 2004, (0, 0, 1, 1))
+        self.assertEqual((cena['ids'], fracao), (['c'], 1.0))
+        # A passagem "a" (mesma data) não é conferida de novo no ano todo.
+        self.assertEqual(conferir.call_count, 3)
+        self.assertEqual(buscar.call_args_list[0].args[2:4], ts.SECA)
+        # Na seca já limpa: nem busca o ano todo.
+        with patch.object(ts, '_buscar', return_value=seca) as buscar, \
+                patch.object(ts, '_conferir', return_value=1.0):
+            self.assertEqual(ts.escolher_cena(ts.LANDSAT, 2004, (0, 0, 1, 1))[0]['ids'], ['a'])
+        buscar.assert_called_once()
+
+    def test_source_down_raises_instead_of_caching_no_image(self):
+        with patch.object(ts, '_buscar', return_value=[self._cena('a')]), \
+                patch.object(ts, '_conferir', return_value=None):
+            with self.assertRaises(svc.ImageryError):
+                ts.foto_do_ano(self.GJ, 100.0, 2004)
+
+    def test_year_result_with_photo_native_and_cache(self):
+        cena = self._cena('LE07_X', platform='landsat-7', date='2005-08-01')
+        nativa = {'ano': 2005, 'nativa': 40.0, 'nativa_pct': 40.0}
+        with patch.object(ts, 'escolher_cena', return_value=(cena, 0.8)) as escolher, \
+                patch.object(ts, '_foto', return_value=('data:image/webp;base64,AA', 0.1)) as foto, \
+                patch.object(ts, '_nativa', return_value=nativa):
+            r = ts.foto_do_ano(self.GJ, 100.0, 2005)
+            ts.foto_do_ano(self.GJ, 100.0, 2005)
+        escolher.assert_called_once()
+        self.assertEqual((r['satelite'], r['resolucao'], r['data']), ('Landsat 7', 30, '2005-08-01'))
+        self.assertIn('nuvem', r['avisos'][0])
+        self.assertIn('Landsat 7', r['avisos'][1])
+        self.assertEqual(r['nativa'], nativa)
+        # O recorte é quadrado no Mercator e contém a propriedade.
+        (sul, oeste), (norte, leste) = r['imagem']['bounds']
+        self.assertTrue(oeste < -48.55 and leste > -48.541 and sul < -10.75 and norte > -10.741)
+        self.assertEqual(foto.call_args.args[2], (oeste, sul, leste, norte))
+
+    def test_cloudy_year_has_message_not_photo(self):
+        with patch.object(ts, 'escolher_cena', return_value=(self._cena('a'), 0.2)), \
+                patch.object(ts, '_foto') as foto, patch.object(ts, '_nativa', return_value=None):
+            r = ts.foto_do_ano(self.GJ, 100.0, 2004)
+        foto.assert_not_called()
+        self.assertIn('sem nuvem', r['erro'])
+        self.assertNotIn('imagem', r)
+
+    def test_native_vegetation_of_one_year(self):
+        from shapely.geometry import shape
+
+        def warp(url, origin, pixel, width, height, resampling):
+            codes = np.full((height, width), 3, dtype=np.uint8)
+            codes[:, width // 2:] = 15
+            return [codes]
+        geom = shape(self.GJ)
+        with patch.object(rt, '_warp_window', side_effect=warp):
+            r = lu.nativa_no_ano(geom, 100.0, 2010)
+        self.assertEqual(r['ano'], 2010)
+        self.assertAlmostEqual(r['nativa'], 50.0, delta=2)
+        # Ano corrente usa o último mapa publicado; antes de 1985 não há.
+        with patch.object(lu, 'nativa_no_ano', return_value={'ano': 1}) as medir:
+            ts._nativa(geom, 100.0, 2099)
+            self.assertEqual(medir.call_args.args[2], rt.MAPBIOMAS_PRODUCTS['cobertura']['years'][1])
+            self.assertIsNone(ts._nativa(geom, 100.0, 1984))
+
+    def test_view_validates_year_and_returns_photo(self):
+        from django.test import RequestFactory
+        from analysis import views
+        view = views.ReportTimelineView.as_view()
+        factory = RequestFactory()
+
+        def request(params):
+            req = factory.get('/', params)
+            req.user = Mock(is_authenticated=True)
+            req.session = {'last_analysis': {'resultado': {'alvo_geojson': json.dumps(self.GJ), 'tamanho_area': 100.0}}}
+            return req
+
+        with patch.object(views, 'filter_result', side_effect=lambda data, user: data):
+            self.assertEqual(view(request({'ano': '1900'})).status_code, 400)
+            self.assertEqual(view(request({'ano': 'x'})).status_code, 400)
+            with patch.object(ts, 'foto_do_ano', return_value={'ano': 2004, 'data': '2004-07-10'}) as foto:
+                r = view(request({'ano': '2004'}))
+            self.assertEqual(json.loads(r.content)['data'], '2004-07-10')
+            self.assertEqual(foto.call_args.args[1:], (100.0, 2004))
+            with patch.object(ts, 'foto_do_ano', side_effect=svc.ImageryError('Fora do ar.')):
+                r = view(request({'ano': '2004'}))
+            self.assertEqual(r.status_code, 502)
+            self.assertIn('Fora do ar.', json.loads(r.content)['erro'])
+
+    def test_report_renders_timeline_picker(self):
+        data = {'resultado': {'alvo_geojson': json.dumps(self.GJ), 'tamanho_area': 100.0, 'resultados_por_base': []}}
+        with patch.object(report_service, 'comparar_uso_solo', return_value=None):
+            ctx = report_service.build_report_context(data)
+        ctx['linha_tempo'] = {'url': '/report/linha-do-tempo/?historico=7&', 'anos_sugeridos': [2000, 2026],
+                              'ano_minimo': 1984, 'ano_maximo': 2026, 'max_anos': 12}
+        html = render_to_string('analysis/report_print.html', ctx)
+        self.assertIn('Linha do tempo da área', html)
+        self.assertIn('data-sugeridos="2000,2026"', html)
+        self.assertIn('id="linha-tempo-propriedade"', html)
+        self.assertIn('report_timeline.js', html)
 
 
 class ReportApaSemUnidadeTests(SimpleTestCase):

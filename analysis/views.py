@@ -29,7 +29,8 @@ from analysis.models import CrossBatch, CrossBatchItem, SearchHistory
 from analysis.services.analyze_coordinates.search_all import SearchAll
 from analysis.services.analyze_coordinates.search_for_car import SearchForCar
 from analysis.services.analyze_coordinates.search_for_sigef import SearchForSigef
-from analysis.services.view_services.report_service import build_report_context
+from analysis.services.view_services import timeline_service
+from analysis.services.view_services.report_service import _geojson as report_geojson, build_report_context
 from analysis.services.view_services.imagery_service import (
     OGC_PROVIDERS,
     ImageryError,
@@ -288,7 +289,44 @@ class ReportPrintView(View):
             # Links antigos (sem id) continuam abrindo a última análise da sessão.
             data = filter_result(request.session.get('last_analysis') or {}, request.user)
         data = build_report_context(data)
+        if data.get('mapa_propriedade'):
+            data['linha_tempo'] = {
+                'url': reverse('report_timeline') + (f'?historico={pk}&' if pk else '?'),
+                'anos_sugeridos': timeline_service.anos_sugeridos(),
+                'ano_minimo': timeline_service.ANO_MINIMO,
+                'ano_maximo': timeline_service.ano_corrente(),
+                'max_anos': timeline_service.MAX_ANOS,
+            }
         return render(request, self.template_name, data)
+
+
+class ReportTimelineView(View):
+    """Foto de satélite de um ano (?ano=) da propriedade do relatório
+    (?historico=, ou a última análise da sessão), para a linha do tempo."""
+
+    def get(self, request):
+        ano = request.GET.get('ano', '')
+        if not ano.isdigit() or not timeline_service.ano_valido(int(ano)):
+            return JsonResponse({'erro': 'Ano inválido.'}, status=400)
+        pk = request.GET.get('historico', '')
+        if pk:
+            if not pk.isdigit():
+                raise Http404
+            _, data = _historico_data(request, int(pk))
+        else:
+            data = filter_result(request.session.get('last_analysis') or {}, request.user)
+        resultado = data.get('resultado') or {}
+        propriedade = report_geojson(resultado.get('alvo_geojson'))
+        if not propriedade:
+            return JsonResponse({'erro': 'A análise não tem o desenho da propriedade.'}, status=404)
+        try:
+            tamanho = float(resultado.get('tamanho_area') or 0)
+        except (TypeError, ValueError):
+            tamanho = 0
+        try:
+            return JsonResponse(timeline_service.foto_do_ano(propriedade, tamanho, int(ano)))
+        except ImageryError as e:
+            return JsonResponse({'ano': int(ano), 'erro': f'{e} Tente de novo em alguns minutos.'}, status=502)
 
 
 class DownloadPropertyShapefileView(View):

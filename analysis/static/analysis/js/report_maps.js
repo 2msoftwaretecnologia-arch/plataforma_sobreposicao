@@ -34,7 +34,9 @@
      * @param {string} elementId  div do mapa
      * @param {object} data       { propriedade: GeoJSON, itens: [GeoJSON], cor: '#hex',
      *                            imagem: { url, bounds } (opcional: raster já recortado
-     *                            pela propriedade, ex.: MapBiomas do comparativo) }
+     *                            pela propriedade, ex.: MapBiomas do comparativo),
+     *                            fundo: false (sem o satélite atual da Esri por baixo:
+     *                            a imagem já é o fundo, ex.: foto antiga da linha do tempo) }
      */
     global.initReportMap = function (elementId, data) {
         var el = document.getElementById(elementId);
@@ -51,7 +53,9 @@
             touchZoom: false,
             zoomSnap: 0.25
         });
-        L.tileLayer(ESRI_SAT, { maxZoom: 19, maxNativeZoom: 17 }).addTo(map);
+        if (data.fundo !== false) {
+            L.tileLayer(ESRI_SAT, { maxZoom: 19, maxNativeZoom: 17 }).addTo(map);
+        }
 
         if (data.imagem) {
             L.imageOverlay(data.imagem.url, data.imagem.bounds, { className: 'report-map__raster' }).addTo(map);

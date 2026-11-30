@@ -384,15 +384,18 @@
         fonts.then(run, run).then(resolveReady, resolveReady);
     }
 
-    /** Imprime depois que as vistas 3D estiverem prontas (ou falharem). */
+    /** Imprime depois que as vistas 3D e as fotos da linha do tempo
+     * estiverem prontas (ou falharem). */
     global.printReport = function (btn) {
         var label = btn ? btn.textContent : '';
-        var pending = document.querySelector('.report-3d:not(.is-ready):not(.is-failed)');
-        if (pending && btn) {
+        var pending3d = document.querySelector('.report-3d:not(.is-ready):not(.is-failed)');
+        var pendingFotos = document.querySelector('.timeline__item.is-loading');
+        if ((pending3d || pendingFotos) && btn) {
             btn.disabled = true;
-            btn.textContent = 'Preparando as vistas 3D…';
+            btn.textContent = pendingFotos ? 'Buscando as fotos da linha do tempo…' : 'Preparando as vistas 3D…';
         }
-        global.report3dReady.then(function () {
+        var fotos = global.reportTimelinePending ? global.reportTimelinePending() : Promise.resolve();
+        Promise.all([global.report3dReady, fotos]).then(function () {
             if (btn) {
                 btn.disabled = false;
                 btn.textContent = label;

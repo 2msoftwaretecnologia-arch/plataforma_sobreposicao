@@ -285,7 +285,7 @@ STATICFILES_DIRS = [
     ] if path.exists()
 ]
 
-STATIC_VERSION = config("STATIC_VERSION", default="20261129")
+STATIC_VERSION = config("STATIC_VERSION", default="20261130")
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / "media"

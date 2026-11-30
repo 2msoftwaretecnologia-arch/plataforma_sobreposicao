@@ -393,6 +393,41 @@
   </section>
   {% endif %}
 
+  <!-- LINHA DO TEMPO: FOTO DE SATÉLITE DE CADA ANO -->
+  {% if linha_tempo %}
+  <section class="block timeline" id="linha-tempo">
+    <div class="block__head">
+      <h2>Linha do tempo da área</h2>
+    </div>
+    <p class="block__intro">
+      Fotos de satélite da propriedade em anos diferentes, para comparar como a área estava antes e como está agora.
+      Em cada ano usamos a passagem do satélite com a área mais limpa de nuvem, de preferência na seca
+      (junho a setembro), quando as fotos de anos diferentes ficam comparáveis.
+    </p>
+
+    <div class="timeline__picker" data-url="{{ linha_tempo.url }}"
+         data-sugeridos="{{ linha_tempo.anos_sugeridos|join:',' }}"
+         data-min="{{ linha_tempo.ano_minimo|unlocalize }}" data-max="{{ linha_tempo.ano_maximo|unlocalize }}"
+         data-max-anos="{{ linha_tempo.max_anos|unlocalize }}">
+      <span class="timeline__picker-label">Anos no relatório:</span>
+      <span class="timeline__chips"></span>
+      <select class="timeline__select" aria-label="Adicionar ano"></select>
+      <button type="button" class="timeline__reset">Voltar aos anos sugeridos</button>
+      <p class="timeline__hint">Imagens disponíveis de {{ linha_tempo.ano_minimo|unlocalize }} até hoje. Antes de 1984 não há foto de satélite que sirva para uma propriedade.</p>
+    </div>
+
+    <div class="timeline__grid"></div>
+    {{ mapa_propriedade.propriedade|json_script:"linha-tempo-propriedade" }}
+
+    <p class="map-source">
+      Fotos em cor natural do Landsat 4, 5, 7 e 8 (até 2015, pixel de 30 m) e do Sentinel-2 (de 2016 em diante, pixel de 10 m),
+      pelo acervo público do Microsoft Planetary Computer. A vegetação nativa de cada ano vem do MapBiomas, que publica um mapa por ano
+      com um ano de atraso; para o ano corrente vale o último publicado. Em fotos de 30 m, estradas, cercas e áreas pequenas podem não aparecer.
+    </p>
+  </section>
+  <script src="{% static 'analysis/js/report_timeline.js' %}?v={{ static_version|default:'20261130a' }}"></script>
+  {% endif %}
+
   <!-- DETALHE POR BASE -->
   <section class="block">
     <div class="block__head">

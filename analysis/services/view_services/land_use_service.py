@@ -265,6 +265,25 @@ def _calcular(geom, tamanho_ha, anos):
     }
 
 
+def nativa_no_ano(geom, tamanho_ha, ano):
+    """{'ano', 'nativa' (ha), 'nativa_pct'} da vegetação nativa do MapBiomas
+    dentro da propriedade (shapely) num ano, ou None quando não dá para medir
+    (área pequena demais para o pixel de 30 m ou sem dado). Pode levantar
+    ImageryError."""
+    origem, pixel, largura, altura = _janela(geom)
+    mascara = _mascara(geom, origem, pixel, largura, altura)
+    if not mascara.any():
+        return None
+    codigos = _ler_ano(ano, origem, pixel, largura, altura)
+    validos = mascara * _peso_linhas(origem, pixel, altura)[:, None] * (codigos > 0)
+    total_peso = validos.sum()
+    if total_peso <= 0:
+        return None
+    fracao = float((validos * np.isin(codigos, list(NATIVA))).sum() / total_peso)
+    total = tamanho_ha if tamanho_ha and tamanho_ha > 0 else float(total_peso * pixel ** 2 / 10000)
+    return {'ano': ano, 'nativa': fracao * total, 'nativa_pct': fracao * 100}
+
+
 def comparar_uso_solo(propriedade_gj, tamanho_ha=None, ano_antes=ANO_MARCO, ano_depois=None):
     """Comparativo do uso do solo na propriedade entre `ano_antes` e
     `ano_depois` (padrão: 2008 e o ano mais recente). Em caso de falha,
