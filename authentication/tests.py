@@ -209,12 +209,18 @@ class WhatsappTests(SimpleTestCase):
 
 
 class MunicipiosTests(SimpleTestCase):
-    def test_lista_os_139_municipios_e_fora_do_tocantins(self):
-        escolhas = municipios.escolhas()
-        self.assertEqual(len(escolhas), 140)
-        self.assertEqual(escolhas[0], (municipios.FORA_DO_TOCANTINS, 'Fora do Tocantins'))
-        self.assertEqual(municipios.nome('1721000'), 'Palmas')
+    def test_lista_os_municipios_do_brasil_por_estado(self):
+        self.assertEqual(len(municipios.estados()), 27)
+        self.assertGreater(len(municipios.todos()), 5500)
+        self.assertEqual(len(municipios.municipios_da_uf('TO')), 139)
+        self.assertEqual(municipios.uf_de('3550308'), 'SP')
+        self.assertEqual(municipios.nome('1721000'), 'Palmas – TO')
         self.assertEqual(municipios.nome(''), '')
+
+    def test_codigo_ibge_comeca_pelo_codigo_do_estado(self):
+        codigos_uf = {'TO': '17', 'SP': '35', 'GO': '52'}
+        for uf, prefixo in codigos_uf.items():
+            self.assertTrue(all(c.startswith(prefixo) for c, _ in municipios.municipios_da_uf(uf)), uf)
 
 
 class OnboardingFormTests(SimpleTestCase):
@@ -224,6 +230,7 @@ class OnboardingFormTests(SimpleTestCase):
         dados = {
             'nome': '  Maria   da Silva ',
             'whatsapp': '63999991234',
+            'uf': 'TO',
             'municipio': self.PALMAS,
             'profissao': UserProfile.PROFISSAO_ENGENHEIRO_AGRONOMO,
             'vinculo': UserProfile.VINCULO_AUTONOMO,
@@ -243,7 +250,7 @@ class OnboardingFormTests(SimpleTestCase):
         self.assertEqual(perfil.whatsapp, '(63) 99999-1234')
         self.assertEqual(perfil.objetivos, ['due_diligence', 'credito_rural'])
         self.assertTrue(perfil.aceita_contato)
-        self.assertEqual(perfil.municipio_exibicao(), 'Palmas')
+        self.assertEqual(perfil.municipio_exibicao(), 'Palmas – TO')
         self.assertEqual(perfil.objetivo_exibicao(), 'Compra e venda de imóvel (due diligence), Crédito rural')
 
     def test_opcionais_podem_ficar_em_branco(self):
@@ -254,7 +261,7 @@ class OnboardingFormTests(SimpleTestCase):
     def test_obrigatorios(self):
         form = OnboardingForm({}, instance=UserProfile())
         self.assertFalse(form.is_valid())
-        self.assertEqual(set(form.errors), {'nome', 'municipio', 'profissao', 'vinculo', 'objetivos'})
+        self.assertEqual(set(form.errors), {'nome', 'uf', 'municipio', 'profissao', 'vinculo', 'objetivos'})
 
     def test_outro_exige_o_texto(self):
         form = self.form(objetivos=['outro'], profissao='outro', origem='outro')
@@ -277,6 +284,22 @@ class OnboardingFormTests(SimpleTestCase):
         self.assertIn('municipio', form.errors)
         self.assertIn('vinculo', form.errors)
 
+    def test_municipio_de_outro_estado(self):
+        form = self.form(uf='SP', municipio='3550308')  # São Paulo
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save(commit=False).municipio_exibicao(), 'São Paulo – SP')
+
+        form = self.form(uf='SP')  # Palmas não é de SP
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['municipio'], ['Esse município não é do estado escolhido.'])
+
+    def test_select_mostra_so_os_municipios_do_estado(self):
+        def opcoes(form):
+            return [v for v, _ in form.fields['municipio'].widget.choices if v]
+        self.assertEqual(len(opcoes(OnboardingForm(instance=UserProfile()))), 139)  # TO por padrão
+        self.assertTrue(all(v.startswith('52') for v in opcoes(OnboardingForm({'uf': 'GO'}, instance=UserProfile()))))
+        self.assertTrue(all(v.startswith('35') for v in opcoes(OnboardingForm(instance=UserProfile(municipio='3550308')))))
+
     def test_objetivo_do_questionario_antigo_aparece_mas_nao_volta_marcado(self):
         perfil = UserProfile(objetivos=['analisar_propriedades'])
         self.assertEqual(perfil.objetivo_exibicao(), 'Analisar propriedades')
@@ -290,7 +313,7 @@ class OnboardingFormTests(SimpleTestCase):
             'form': OnboardingForm(instance=UserProfile()), 'next': '',
             'vinculos_com_empresa': json.dumps(UserProfile.VINCULOS_COM_EMPRESA),
         }, request=request)
-        for nome in ('nome', 'whatsapp', 'municipio', 'profissao', 'vinculo', 'empresa',
+        for nome in ('nome', 'whatsapp', 'uf', 'municipio', 'profissao', 'vinculo', 'empresa',
                      'volume_mensal', 'objetivos', 'origem', 'aceita_contato'):
             self.assertIn(f'name="{nome}"', html, nome)
         self.assertIn('Palmas', html)

@@ -487,6 +487,15 @@ button.btn.btn-outline-green { border: 1.5px solid rgba(43, 90, 56, 0.35); }
   color: var(--ink-500);
 }
 
+/* Estado + município lado a lado. */
+.ob-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  gap: 14px;
+}
+
+.ob-form select:disabled { opacity: .7; cursor: progress; }
+
 /* --- Campos com ícone e select com seta própria --- */
 .ob-input { position: relative; }
 
@@ -845,6 +854,7 @@ button.btn.btn-outline-green { border: 1.5px solid rgba(43, 90, 56, 0.35); }
   .ob-stepper-label { font-size: 11.5px; }
   .ob-cards-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ob-cards-2 { grid-template-columns: 1fr; }
+  .ob-row { grid-template-columns: 1fr; gap: 0; }
   .ob-count { display: none; }
   .auth-form .ob-actions .btn { white-space: nowrap; padding-left: 18px; padding-right: 18px; }
   .ob-actions .ob-next,

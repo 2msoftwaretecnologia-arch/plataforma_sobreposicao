@@ -62,6 +62,12 @@ class OnboardingForm(forms.ModelForm):
         widget=forms.CheckboxSelectMultiple,
         error_messages={'required': 'Marque pelo menos um objetivo.'},
     )
+    # Estado não é guardado: sai do código IBGE do município. Serve para
+    # filtrar o select de municípios (só os do estado escolhido).
+    uf = forms.ChoiceField(
+        label='Estado',
+        error_messages={'required': 'Escolha o estado.'},
+    )
     municipio = forms.ChoiceField(
         error_messages={'required': 'Escolha o município onde você atua.'},
     )
@@ -93,7 +99,13 @@ class OnboardingForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['municipio'].choices = [('', 'Selecione o município')] + municipios.escolhas()
+        self.fields['uf'].choices = [('', 'Selecione')] + municipios.estados()
+        uf = self._uf_atual()
+        self.initial.setdefault('uf', uf)
+        # Valida contra o Brasil inteiro, mas o select mostra só o estado atual
+        # (o JS troca a lista quando o estado muda).
+        self.fields['municipio'].choices = [('', 'Selecione o município')] + municipios.todos()
+        self.fields['municipio'].widget.choices = [('', 'Selecione o município')] + municipios.municipios_da_uf(uf)
         for nome in self.OBRIGATORIOS:
             self.fields[nome].required = True
         # Choices dos selects: troca o "---------" do Django por um texto.
@@ -107,6 +119,15 @@ class OnboardingForm(forms.ModelForm):
         if self.instance.objetivos:
             validos = dict(UserProfile.OBJETIVO_CHOICES)
             self.initial['objetivos'] = [o for o in self.instance.objetivos if o in validos]
+
+    def _uf_atual(self):
+        """Estado enviado, ou o do município já salvo, ou o padrão (TO)."""
+        validas = dict(municipios.estados())
+        if self.is_bound:
+            uf = self.data.get(self.add_prefix('uf'), '')
+            if uf in validas:
+                return uf
+        return municipios.uf_de(self.instance.municipio) or municipios.UF_PADRAO
 
     def _cartoes(self, campo):
         cartoes = self.CARTOES[campo]
@@ -147,6 +168,10 @@ class OnboardingForm(forms.ModelForm):
               'profissao_outro', 'Conte pra gente qual é a sua profissão.')
         outro('origem', cleaned_data.get('origem') == p.ORIGEM_OUTRO,
               'origem_outro', 'Conte pra gente como conheceu a plataforma.')
+
+        municipio, uf = cleaned_data.get('municipio'), cleaned_data.get('uf')
+        if municipio and uf and municipios.uf_de(municipio) != uf:
+            self.add_error('municipio', 'Esse município não é do estado escolhido.')
 
         if cleaned_data.get('vinculo') not in p.VINCULOS_COM_EMPRESA:
             cleaned_data['empresa'] = ''

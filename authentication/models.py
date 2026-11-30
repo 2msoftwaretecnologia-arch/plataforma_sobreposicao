@@ -115,7 +115,7 @@ class UserProfile(models.Model):
         max_length=10,
         blank=True,
         verbose_name='Município',
-        help_text='Código IBGE do município do Tocantins, ou "fora_to" (fora do Tocantins).',
+        help_text='Código IBGE do município (7 dígitos).',
     )
     objetivos = models.JSONField(
         default=list,

@@ -1,4 +1,5 @@
 {% extends 'authentication/base_auth.html' %}
+{% load static %}
 
 {% block title %}Sobre você | TerraView Tocantins{% endblock %}
 
@@ -54,7 +55,7 @@ servidor abrem a primeira etapa que tem erro.
     <div class="auth-alert" role="alert">Confira os campos marcados abaixo.</div>
     {% endif %}
 
-    <form method="post" class="auth-form ob-form" novalidate id="onboarding_form">
+    <form method="post" class="auth-form ob-form" novalidate id="onboarding_form" data-municipios="{% static 'authentication/data/municipios_br.json' %}">
         {% csrf_token %}
         {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
@@ -86,13 +87,21 @@ servidor abrem a primeira etapa que tem erro.
                 {% for error in form.whatsapp.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
             </div>
 
-            <div class="form-group{% if form.municipio.errors %} has-error{% endif %}" data-campo="municipio">
-                <label for="{{ form.municipio.id_for_label }}">Município onde atua</label>
-                <div class="ob-input">
-                    <svg class="ico"><use href="#i-pin"/></svg>
-                    {{ form.municipio }}
+            <div class="ob-row">
+                <div class="form-group{% if form.uf.errors %} has-error{% endif %}" data-campo="uf">
+                    <label for="{{ form.uf.id_for_label }}">Estado</label>
+                    {{ form.uf }}
+                    {% for error in form.uf.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
                 </div>
-                {% for error in form.municipio.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+
+                <div class="form-group{% if form.municipio.errors %} has-error{% endif %}" data-campo="municipio">
+                    <label for="{{ form.municipio.id_for_label }}">Município onde atua</label>
+                    <div class="ob-input">
+                        <svg class="ico"><use href="#i-pin"/></svg>
+                        {{ form.municipio }}
+                    </div>
+                    {% for error in form.municipio.errors %}<div class="field-error">{{ error }}</div>{% endfor %}
+                </div>
             </div>
         </section>
 
@@ -271,6 +280,47 @@ servidor abrem a primeira etapa que tem erro.
         });
     });
 
+    // ---------- municípios do estado escolhido (lista do IBGE, carregada uma vez) ----------
+    var selUf = form.elements.uf;
+    var selMun = form.elements.municipio;
+    var listaBrasil = null;
+    var semLista = false;
+    function opcao(valor, texto) {
+        var o = document.createElement('option');
+        o.value = valor;
+        o.textContent = texto;
+        return o;
+    }
+    function preencherMunicipios() {
+        var uf = selUf.value;
+        selMun.innerHTML = '';
+        if (!uf) {
+            selMun.appendChild(opcao('', 'Escolha o estado primeiro'));
+            selMun.disabled = true;
+            return;
+        }
+        selMun.appendChild(opcao('', 'Carregando municípios…'));
+        selMun.disabled = true;
+        var carregar = listaBrasil ? Promise.resolve(listaBrasil)
+            : fetch(form.dataset.municipios).then(function (r) { return r.json(); });
+        carregar.then(function (dados) {
+            listaBrasil = dados;
+            if (selUf.value !== uf) return;  // trocou de estado enquanto carregava
+            selMun.innerHTML = '';
+            selMun.appendChild(opcao('', 'Selecione o município'));
+            (dados.municipios[uf] || []).forEach(function (m) { selMun.appendChild(opcao(m[0], m[1])); });
+            selMun.disabled = false;
+        }).catch(function () {
+            // Sem a lista, deixa enviar assim mesmo: o servidor devolve a tela
+            // já com os municípios do estado escolhido.
+            semLista = true;
+            selMun.innerHTML = '';
+            selMun.appendChild(opcao('', 'Não foi possível carregar. Tente de novo.'));
+            selMun.disabled = false;
+        });
+    }
+    selUf.addEventListener('change', preencherMunicipios);
+
     // ---------- máscara do WhatsApp ----------
     var whats = form.elements.whatsapp;
     whats.addEventListener('input', function () {
@@ -288,7 +338,8 @@ servidor abrem a primeira etapa que tem erro.
         1: [
             ['nome', function () { return form.elements.nome.value.trim(); }, 'Conte pra gente como você se chama.'],
             ['whatsapp', function () { var n = whats.value.replace(/\D/g, ''); return !n || n.length >= 10; }, 'Informe o número com DDD, por exemplo (63) 99999-9999.'],
-            ['municipio', function () { return form.elements.municipio.value; }, 'Escolha o município onde você atua.']
+            ['uf', function () { return selUf.value; }, 'Escolha o estado.'],
+            ['municipio', function () { return !selUf.value || semLista || selMun.value; }, 'Escolha o município onde você atua.']
         ],
         2: [
             ['profissao', function () { return form.elements.profissao.value; }, 'Escolha a sua profissão.'],
