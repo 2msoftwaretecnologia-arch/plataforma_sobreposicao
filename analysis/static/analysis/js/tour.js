@@ -182,6 +182,18 @@
                 {
                     grupo: 'painel',
                     alvo: '.map-panel',
+                    antes: function (ctx) { return abrirPainel(ctx, 'imagem'); },
+                    lado: 'left',
+                    titulo: 'NDVI e outras composições',
+                    texto: '<p>No <strong>Sentinel-2</strong> e no <strong>Landsat</strong>, o campo <strong>Composição</strong> troca a forma de ver a mesma cena:</p>' +
+                        '<ul><li><strong>NDVI</strong>: vigor da vegetação, do vermelho (sem vegetação) ao verde (mata densa);</li>' +
+                        '<li><strong>Falsa-cor</strong>: vegetação em vermelho, boa para separar mata, pasto e lavoura;</li>' +
+                        '<li><strong>SWIR</strong> e <strong>Agricultura</strong>: destacam solo exposto, desmate e queimada;</li>' +
+                        '<li><strong>Temperatura da superfície</strong> (Landsat 8/9) e <strong>uso do solo</strong> do MapBiomas, ano a ano.</li></ul>'
+                },
+                {
+                    grupo: 'painel',
+                    alvo: '.map-panel',
                     antes: function (ctx) { return abrirPainel(ctx, 'tematicas'); },
                     lado: 'left',
                     titulo: 'Camadas temáticas',
