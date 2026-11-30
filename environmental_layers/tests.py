@@ -122,3 +122,23 @@ class AgrupamentoZoneamentoTests(SimpleTestCase):
         self.assertEqual(por_sigla["ZUR"]["area"], 5.0)
         self.assertIn("MULTIPOLYGON", por_sigla["ZUR"]["polygon_wkt"])
         self.assertNotIn("_geom_obj", por_sigla["ZUR"])
+
+
+class ApaSemUnidadeTests(SimpleTestCase):
+    def _sql(self, model):
+        from analysis.services.analyze_coordinates.overlap.overlap_service import OverlapService
+
+        service = OverlapService.__new__(OverlapService)
+        return str(service._layer_queryset(model).query)
+
+    def test_apa_sem_unidade_nao_entra_na_sobreposicao(self):
+        from environmental_layers.models import EnvironmentalProtectionArea
+
+        sql = self._sql(EnvironmentalProtectionArea)
+        self.assertIn("NOT", sql)
+        self.assertIn("sem unidade", sql)
+
+    def test_outras_camadas_nao_sao_filtradas(self):
+        from environmental_layers.models import ZoningArea
+
+        self.assertNotIn("sem unidade", self._sql(ZoningArea))

@@ -1,11 +1,18 @@
 from django.contrib.gis.geos import GEOSGeometry
 from django.contrib.gis.db.models.functions import Intersection
-from django.db.models import F
+from django.db.models import F, Q
 from car_system.models import SicarRecord
+from environmental_layers.models import EnvironmentalProtectionArea
 from kernel.service.utm import area_m2, utm_srid_for
 
 MIN_INTER_AREA_HA = 0.001  # Descartar intersecções muito pequenas
 SICAR_FULL_OVERLAP_THRESHOLD = 98  # Descartar quando cobre ≥98% do polígono do SICAR
+
+# Registros que existem na camada mas não são sobreposição: na base de APAs,
+# os polígonos "sem unidade" são o resto do estado fora de qualquer unidade.
+NOT_AN_OVERLAP = {
+    EnvironmentalProtectionArea: Q(unit_name__iexact="sem unidade") | Q(class_group__iexact="sem unidade"),
+}
 
 
 class OverlapService:
@@ -37,7 +44,12 @@ class OverlapService:
         Retorna um queryset de objetos da camada com interseção em relação ao alvo.
         Usa o campo `usable_geometry` para operações espaciais eficientes.
         """
-        return layer_model.objects.filter(usable_geometry__intersects=self.target_geom)
+        return self._layer_queryset(layer_model).filter(usable_geometry__intersects=self.target_geom)
+
+    def _layer_queryset(self, layer_model):
+        qs = layer_model.objects.all()
+        excluded = NOT_AN_OVERLAP.get(layer_model)
+        return qs.exclude(excluded) if excluded is not None else qs
 
     def _get_layer_area_m2(self, obj, fallback_geom=None):
         """
@@ -140,7 +152,7 @@ class OverlapService:
         calcular intersecções diretamente via banco (PostGIS).
         """
         qs = (
-            layer_model.objects
+            self._layer_queryset(layer_model)
             .filter(usable_geometry__intersects=self.target_geom)
             .annotate(intersection=Intersection(F("usable_geometry"), self.target_geom))
         )
@@ -167,7 +179,7 @@ class OverlapService:
         """
         results = []
         qs = (
-            layer_model.objects
+            self._layer_queryset(layer_model)
             .filter(usable_geometry__isnull=True)
             .exclude(geometry__isnull=True)
             .exclude(geometry__in=('', 'None'))
