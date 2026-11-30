@@ -93,7 +93,7 @@ class UserProfile(models.Model):
         ('instagram', 'Instagram'),
         ('google', 'Google'),
         ('indicacao', 'Indicação de alguém'),
-        ('cliente_agropassos', 'Já sou cliente da Agropassos'),
+        ('cliente_2m', 'Já sou cliente da 2M Software'),
         ('evento', 'Evento ou curso'),
         (ORIGEM_OUTRO, 'Outro'),
     ]
@@ -108,8 +108,8 @@ class UserProfile(models.Model):
     whatsapp = models.CharField(max_length=20, blank=True, verbose_name='WhatsApp')
     aceita_contato = models.BooleanField(
         default=False,
-        verbose_name='Aceita contato da Agropassos',
-        help_text='Autorizou, no questionário inicial, receber contato da Agropassos.',
+        verbose_name='Aceita contato da 2M Software',
+        help_text='Autorizou, no questionário inicial, receber contato da 2M Software.',
     )
     municipio = models.CharField(
         max_length=10,

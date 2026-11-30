@@ -329,3 +329,33 @@ class MigracaoQuestionarioTests(SimpleTestCase):
         modelo.objects.exclude.assert_called_once_with(objetivo='')
         modelo.objects.filter.assert_called_once_with(pk=7)
         modelo.objects.filter.return_value.update.assert_called_once_with(objetivos=['estudar'])
+
+
+class NomeDaEmpresaTests(SimpleTestCase):
+    """No cadastro aparece só o nome 2M Software (nunca o de outra empresa)."""
+
+    def test_questionario_nao_cita_a_agropassos(self):
+        request = RequestFactory().get('/auth/onboarding/', HTTP_HOST='127.0.0.1')
+        request.user = usuario()
+        from django.template.loader import render_to_string
+        html = render_to_string('authentication/onboarding.html', {
+            'form': OnboardingForm(instance=UserProfile()), 'next': '',
+            'vinculos_com_empresa': json.dumps(UserProfile.VINCULOS_COM_EMPRESA),
+        }, request=request)
+        self.assertNotIn('agropassos', html.lower())
+        self.assertIn('2M Software', html)
+        textos = [str(t) for _, t in UserProfile.ORIGEM_CHOICES] + [
+            str(UserProfile._meta.get_field('aceita_contato').verbose_name),
+            str(UserProfile._meta.get_field('aceita_contato').help_text)]
+        self.assertFalse([t for t in textos if 'agropassos' in t.lower()])
+        for nome in ('register.html', 'login.html'):
+            caminho = Path(settings.BASE_DIR) / 'authentication' / 'templates' / 'authentication' / nome
+            if caminho.exists():
+                self.assertNotIn('agropassos', caminho.read_text(encoding='utf-8').lower(), nome)
+
+    def test_migracao_converte_quem_marcou_cliente(self):
+        migracao = importlib.import_module('authentication.migrations.0006_nome_da_empresa')
+        modelo = MagicMock()
+        migracao.renomear_cliente(Mock(get_model=Mock(return_value=modelo)), None)
+        modelo.objects.filter.assert_called_once_with(origem='cliente_agropassos')
+        modelo.objects.filter.return_value.update.assert_called_once_with(origem='cliente_2m')
