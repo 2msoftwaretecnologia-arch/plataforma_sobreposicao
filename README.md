@@ -257,7 +257,7 @@ App da experiência principal de análise.
 - `static/analysis/css/*.css`: estilos das telas, relatório e termos.
 - `static/analysis/js/maps.js`: lógica do mapa.
 - `static/analysis/js/upload.js`: interações da tela de upload.
-- `static/analysis/images/icon_page.svg`: ícone usado na interface.
+- `static/analysis/images/terraview_logo.png` / `terraview_logo_dark.png`: logo (fundo claro / fundo escuro); `favicon.png` e `terraview_icon_180.png`: ícone da aba e do celular.
 - `admin.py`, `apps.py`, `__init__.py`: arquivos padrão do app Django.
 
 ### `control_panel/`

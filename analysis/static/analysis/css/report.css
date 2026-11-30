@@ -134,37 +134,12 @@ a {
 .cover__brand {
   display: flex;
   align-items: center;
-  gap: 10px;
 }
 
 .cover__logo {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--green-800);
-  color: var(--gold-400);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: inset 0 0 0 1.5px rgba(219, 166, 63, 0.35);
-}
-
-.cover__logo svg {
-  width: 19px;
-  height: 19px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.cover__eyebrow {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gold-400);
+  display: block;
+  height: 52px;
+  width: auto;
 }
 
 .cover h1 {

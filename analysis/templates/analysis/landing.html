@@ -16,7 +16,8 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TerraView | Análise geoambiental e fundiária de imóveis rurais</title>
     <meta name="description" content="Cruze imóveis rurais do Tocantins com 26 bases ambientais e fundiárias, veja as sobreposições no mapa 2D e 3D sobre imagens de satélite de 1984 até hoje e baixe o relatório, o KML e o SHP.">
-    <link rel="icon" type="image/svg+xml" href="{% static 'analysis/images/icon_page.svg' %}">
+    <link rel="icon" type="image/png" href="{% static 'analysis/images/favicon.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'analysis/images/terraview_icon_180.png' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -64,11 +65,7 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
         <div class="container">
             <nav class="nav lp-nav" aria-label="Principal">
                 <a href="#topo" class="brand">
-                    <div class="brand-mark"><svg class="ico"><use href="#i-wheat"/></svg></div>
-                    <div>
-                        <div class="brand-title">TerraView</div>
-                        <div class="brand-subtitle">Geoanálise rural inteligente</div>
-                    </div>
+                    <img class="brand-logo" src="{% static 'analysis/images/terraview_logo.png' %}" alt="TerraView — Plataforma geoambiental inteligente" width="900" height="265">
                 </a>
                 <div class="nav-links">
                     <a href="#funcionalidades">Funcionalidades</a>

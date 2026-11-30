@@ -829,8 +829,7 @@ button.btn.btn-outline-green { border: 1.5px solid rgba(43, 90, 56, 0.35); }
 }
 
 @media (max-width: 640px) {
-  .brand-subtitle { display: none; }
-  .brand-title { font-size: 17px; }
+  .brand-logo { height: 40px; }
   .auth-nav .nav-actions .btn { padding: 9px 15px; font-size: 14px; }
   .auth-nav-hint { display: none; }
 

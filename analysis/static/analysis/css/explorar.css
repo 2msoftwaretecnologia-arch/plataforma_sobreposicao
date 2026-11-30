@@ -39,7 +39,11 @@ html, body.ex-page {
   white-space: nowrap;
 }
 
-.ex-brand span { color: var(--gold-400); }
+.ex-brand-logo {
+  display: block;
+  height: 34px;
+  width: auto;
+}
 
 .ex-search {
   position: relative;
@@ -795,7 +799,7 @@ html, body.ex-page {
 @media (max-width: 720px) {
   .ex-top { gap: 8px; padding: 8px 10px; }
   .ex-brand span { display: none; }
-  .ex-brand { font-size: 17px; }
+  .ex-brand-logo { height: 30px; }
   .ex-search button { display: none; }
   .ex-tool .ctl-label { display: none; }
   .ex-tool { padding: 8px 10px; }

@@ -1145,8 +1145,7 @@
 }
 
 @media (max-width: 640px) {
-  .brand-subtitle { display: none; }
-  .brand-title { font-size: 17px; }
+  .brand-logo { height: 40px; }
   .lp-nav .nav-actions .btn { padding: 9px 15px; font-size: 14px; }
 
   /* Celular: cena de largura fixa (imóvel ≈ 260 px de largura), com o

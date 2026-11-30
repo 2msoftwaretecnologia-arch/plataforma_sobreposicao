@@ -1,3 +1,4 @@
+{% load static %}
 {% comment %}
 Tela de carregamento da entrada na plataforma.
 
@@ -53,37 +54,9 @@ das placas é a do loader da análise (loader.css), que a página precisa ter.
         to { opacity: 1; }
     }
 
-    .bs-brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-family: var(--serif, "Fraunces", Georgia, serif);
-        font-size: 22px;
-        font-weight: 700;
-        letter-spacing: 0.2px;
-    }
+    .bs-brand { display: flex; justify-content: center; }
 
-    .bs-brand-mark {
-        width: 34px;
-        height: 34px;
-        border-radius: 10px;
-        display: grid;
-        place-items: center;
-        background: #dba63f;
-        color: #17301f;
-    }
-
-    .bs-brand-mark svg {
-        width: 20px;
-        height: 20px;
-        fill: none;
-        stroke: currentColor;
-        stroke-width: 1.8;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-    }
-
-    .bs-brand span { color: #dba63f; }
+    .bs-brand-logo { display: block; height: 72px; width: auto; max-width: 80vw; object-fit: contain; }
 
     .boot-splash .loader-anim { width: min(56vw, 210px); }
 
@@ -201,10 +174,7 @@ das placas é a do loader da análise (loader.css), que a página precisa ter.
 <div id="boot-splash" class="boot-splash" data-modo="{{ modo }}" role="status" aria-live="polite"
     aria-label="Carregando a plataforma"{% if modo == 'login' %} hidden{% endif %}>
     <div class="bs-brand" aria-hidden="true">
-        <div class="bs-brand-mark">
-            <svg viewBox="0 0 24 24"><path d="M12 21V9"/><path d="M12 9c-2.8 0-4.5-1.8-4.5-4.5C10.2 4.5 12 6.2 12 9zM12 9c2.8 0 4.5-1.8 4.5-4.5C13.8 4.5 12 6.2 12 9zM12 14c-2.8 0-4.5-1.8-4.5-4.5 2.7 0 4.5 1.7 4.5 4.5zM12 14c2.8 0 4.5-1.8 4.5-4.5-2.7 0-4.5 1.7-4.5 4.5zM12 19c-2.8 0-4.5-1.8-4.5-4.5 2.7 0 4.5 1.7 4.5 4.5zM12 19c2.8 0 4.5-1.8 4.5-4.5-2.7 0-4.5 1.7-4.5 4.5z"/></svg>
-        </div>
-        <div>TerraView</div>
+        <img class="bs-brand-logo" src="{% static 'analysis/images/terraview_logo_dark.png' %}" alt="TerraView — Plataforma geoambiental inteligente" width="900" height="265">
     </div>
 
     <div class="loader-anim" aria-hidden="true">

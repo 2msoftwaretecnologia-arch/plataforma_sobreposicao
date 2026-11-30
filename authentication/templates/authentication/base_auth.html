@@ -17,7 +17,8 @@ sem eles o formulário fica centralizado),
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}TerraView{% endblock %}</title>
-    <link rel="icon" type="image/svg+xml" href="{% static 'analysis/images/icon_page.svg' %}">
+    <link rel="icon" type="image/png" href="{% static 'analysis/images/favicon.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'analysis/images/terraview_icon_180.png' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -44,11 +45,7 @@ sem eles o formulário fica centralizado),
         <div class="container">
             <nav class="nav auth-nav" aria-label="Principal">
                 <a href="{% url 'landing' %}" class="brand">
-                    <div class="brand-mark"><svg class="ico"><use href="#i-wheat"/></svg></div>
-                    <div>
-                        <div class="brand-title">TerraView</div>
-                        <div class="brand-subtitle">Geoanálise rural inteligente</div>
-                    </div>
+                    <img class="brand-logo" src="{% static 'analysis/images/terraview_logo.png' %}" alt="TerraView — Plataforma geoambiental inteligente" width="900" height="265">
                 </a>
                 <div class="nav-links">
                     <a href="{% url 'landing' %}#funcionalidades">Funcionalidades</a>

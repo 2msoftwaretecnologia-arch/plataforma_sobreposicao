@@ -37,7 +37,11 @@ html, body.simples-page {
   text-decoration: none;
 }
 
-.s-brand span { color: var(--gold-400); }
+.s-brand-logo {
+  display: block;
+  height: 38px;
+  width: auto;
+}
 
 .s-search {
   position: relative;
