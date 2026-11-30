@@ -1,3 +1,5 @@
+from functools import wraps
+
 from django.contrib import messages
 from django.contrib.auth.models import User, Group
 from django.core.paginator import Paginator
@@ -16,13 +18,24 @@ from analysis.services.view_services.result_map_formatter import format_data_map
 from kernel.utils import cached_model_count, reset_db
 
 from . import storage_charts as charts
-from . import user_stats, utils
+from . import search_stats, user_stats, utils
 from .bases_config import BASES_CONFIG, get_bases_config, get_toggleable_fields
 from .column_toggle_service import get_active_map_for_layer, set_field_active
 from .layer_registry import LAYER_REGISTRY
 from .tasks import process_layer_task
 
 PERIODOS = {'7': 7, '30': 30, '90': 90}
+PAINEL_TZ = 'America/Sao_Paulo'
+
+
+def _horario_de_brasilia(view):
+    """O projeto roda em UTC; as telas do painel mostram datas, dias e
+    horários (mapa de calor) no horário de Brasília."""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        with timezone.override(PAINEL_TZ):
+            return view(*args, **kwargs)
+    return wrapper
 TOP_TABLES = 6
 
 
@@ -137,6 +150,7 @@ def dashboard_home_view(request):
     return redirect(reverse('control_panel:armazenamento'))
 
 
+@_horario_de_brasilia
 def armazenamento_view(request):
     snapshot = utils.get_or_refresh_latest_snapshot()
     dias = PERIODOS.get(request.GET.get('periodo', ''), 30)
@@ -156,6 +170,7 @@ def armazenamento_refresh_view(request):
     return redirect(url)
 
 
+@_horario_de_brasilia
 def usuarios_view(request):
     now = timezone.now()
     usuarios_qs, filtros = user_stats.filter_users(request.GET)
@@ -182,38 +197,34 @@ def usuarios_view(request):
     return render(request, 'control_panel/usuarios.html', context)
 
 
+@_horario_de_brasilia
 def buscas_view(request):
-    buscas_qs = SearchHistory.objects.select_related('user')
-
-    filtro_tipo = request.GET.get('tipo', '').strip()
-    if filtro_tipo:
-        buscas_qs = buscas_qs.filter(search_type=filtro_tipo)
-
-    filtro_erros = request.GET.get('erros') == '1'
-    if filtro_erros:
-        buscas_qs = buscas_qs.filter(sucesso=False)
-
-    busca_texto = request.GET.get('q', '').strip()
-    if busca_texto:
-        buscas_qs = buscas_qs.filter(
-            Q(car_input__icontains=busca_texto)
-            | Q(municipio__icontains=busca_texto)
-            | Q(user__username__icontains=busca_texto)
-        )
-
+    now = timezone.now()
+    periodo, dias, inicio = search_stats.period_from(request.GET, now)
+    buscas_qs, filtros = search_stats.filter_searches(request.GET, inicio)
     paginator = Paginator(buscas_qs, 25)
     page_obj = paginator.get_page(request.GET.get('page'))
 
+    periodo_qs = SearchHistory.objects.filter(created_at__gte=inicio) if inicio else SearchHistory.objects.all()
+    stats = search_stats.build_searches_dashboard(periodo_qs, dias, inicio, now)
+    page_facts, _ = search_stats.get_facts([b.pk for b in page_obj if b.sucesso])
+    search_stats.decorate_rows(page_obj, page_facts, now)
+
+    params = request.GET.copy()
+    params.pop('page', None)
+    params.pop('erros', None)
     context = {
         'active_nav': 'buscas',
         'page_obj': page_obj,
-        'total_buscas': SearchHistory.objects.count(),
-        'total_sucesso': SearchHistory.objects.filter(sucesso=True).count(),
-        'total_erros': SearchHistory.objects.filter(sucesso=False).count(),
+        'total_filtrado': paginator.count,
+        'stats': stats,
+        'filtros': filtros,
+        'periodo': periodo,
+        'periodo_label': search_stats.PERIODOS[periodo][0],
+        'periodos': [(k, v[0]) for k, v in search_stats.PERIODOS.items()],
         'search_types': SearchHistory.SearchType.choices,
-        'filtro_tipo': filtro_tipo,
-        'filtro_erros': filtro_erros,
-        'busca_texto': busca_texto,
+        'resultado_opcoes': [(k, v[0]) for k, v in search_stats.RESULTADOS.items()],
+        'querystring': params.urlencode(),
     }
     return render(request, 'control_panel/buscas.html', context)
 

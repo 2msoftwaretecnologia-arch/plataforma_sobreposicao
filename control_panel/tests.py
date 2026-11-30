@@ -154,3 +154,31 @@ class UserStatsTests(SimpleTestCase):
         self.assertEqual(segs[0]['label'], 'A')
         self.assertEqual([s['label'] for s in segs[-2:]], ['Outros', 'Não informado'])
         self.assertEqual(segs[-2]['value'], 2)
+
+
+class SearchStatsTests(SimpleTestCase):
+    def test_formatting(self):
+        from .search_stats import fmt_ha, fmt_seconds, short_base
+        self.assertEqual(short_base('Base de Dados de APAs'), 'APAs')
+        self.assertEqual(short_base('Base de Dados Sigef'), 'Sigef')
+        self.assertEqual(short_base('Base de Embargos do IBAMA'), 'Embargos do IBAMA')
+        self.assertEqual(fmt_ha(1234.5), '1.234 ha')
+        self.assertEqual(fmt_ha(87.25), '87,2 ha')
+        self.assertEqual(fmt_seconds(5.3), '5,3 s')
+
+    def test_period_and_heatmap(self):
+        from datetime import datetime, timezone as tz
+        from .search_stats import _heatmap, period_from
+        now = datetime(2026, 11, 30, 12, tzinfo=tz.utc)
+        self.assertEqual(period_from({'periodo': 'xyz'}, now)[:2], ('30', 30))
+        self.assertEqual(period_from({'periodo': 'tudo'}, now), ('tudo', None, None))
+        # 26/11/2026 é quinta; 15h UTC = 12h em Brasília
+        from django.utils import timezone as dj_tz
+        with dj_tz.override('America/Sao_Paulo'):
+            heat = _heatmap([datetime(2026, 11, 26, 15, tzinfo=tz.utc)] * 3 + [datetime(2026, 11, 28, 15, tzinfo=tz.utc)])
+        quinta = heat['rows'][3]
+        self.assertEqual(quinta['cells'][12]['n'], 3)
+        self.assertEqual(quinta['cells'][12]['level'], 5)
+        self.assertEqual(heat['rows'][5]['cells'][12]['level'], 2)
+        self.assertEqual(heat['resumo'][0]['value'], 'Qui')
+        self.assertEqual(heat['resumo'][2]['value'], '25%')

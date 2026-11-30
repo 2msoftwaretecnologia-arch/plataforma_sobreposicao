@@ -81,4 +81,91 @@
         row.addEventListener('pointerenter', function () { setActive(row.dataset.donut, row.dataset.index); });
         row.addEventListener('pointerleave', function () { setActive(row.dataset.donut, null); });
     });
+
+    // ---- Dica genérica: qualquer elemento com data-tip (ex.: mapa de calor) ----
+    document.querySelectorAll('[data-tip]').forEach(function (el) {
+        el.addEventListener('pointermove', function (evt) {
+            showTip('<span class="tt-label">' + esc(el.dataset.tip) + '</span><strong>' +
+                esc(el.dataset.value || '') + '</strong>', evt.clientX, evt.clientY);
+        });
+        el.addEventListener('pointerleave', hideTip);
+    });
+
+    // ---- Mapa dos locais buscados (Leaflet) ----
+    var mapEl = document.getElementById('sx-map');
+    var mapData = document.getElementById('sx-map-data');
+    if (mapEl && mapData && window.L) {
+        var pontos = JSON.parse(mapData.textContent);
+        var css = getComputedStyle(document.body);
+        var corConflito = css.getPropertyValue('--series-2').trim() || '#f47230';
+        var corLimpa = css.getPropertyValue('--series-3').trim() || '#00b894';
+        var esri = function (s) {
+            return 'https://server.arcgisonline.com/ArcGIS/rest/services/' + s + '/MapServer/tile/{z}/{y}/{x}';
+        };
+        var map = L.map(mapEl, { scrollWheelZoom: false, zoomControl: true, attributionControl: true });
+        var fundos = {
+            satelite: L.layerGroup([
+                L.tileLayer(esri('World_Imagery'), { maxZoom: 18, attribution: 'Esri, Maxar, Earthstar Geographics' }),
+                L.tileLayer(esri('Reference/World_Boundaries_and_Places'), { maxZoom: 18 })
+            ]),
+            mapa: L.layerGroup([
+                L.tileLayer(esri('Canvas/World_Light_Gray_Base'), { maxZoom: 16, attribution: 'Esri' }),
+                L.tileLayer(esri('Canvas/World_Light_Gray_Reference'), { maxZoom: 16 })
+            ])
+        };
+        var fundoAtual = 'satelite';
+        fundos[fundoAtual].addTo(map);
+
+        // Alternador Satélite / Mapa no canto do mapa
+        var Alternador = L.Control.extend({
+            options: { position: 'topright' },
+            onAdd: function () {
+                var box = L.DomUtil.create('div', 'sx-basemap');
+                box.setAttribute('role', 'group');
+                box.setAttribute('aria-label', 'Fundo do mapa');
+                [['satelite', 'Satélite'], ['mapa', 'Mapa']].forEach(function (op) {
+                    var btn = L.DomUtil.create('button', op[0] === fundoAtual ? 'active' : '', box);
+                    btn.type = 'button';
+                    btn.textContent = op[1];
+                    btn.setAttribute('aria-pressed', op[0] === fundoAtual ? 'true' : 'false');
+                    L.DomEvent.on(btn, 'click', function (e) {
+                        L.DomEvent.stop(e);
+                        if (op[0] === fundoAtual) return;
+                        map.removeLayer(fundos[fundoAtual]);
+                        fundoAtual = op[0];
+                        fundos[fundoAtual].addTo(map);
+                        box.querySelectorAll('button').forEach(function (b) {
+                            var on = b === btn;
+                            b.classList.toggle('active', on);
+                            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                        });
+                    });
+                });
+                L.DomEvent.disableClickPropagation(box);
+                return box;
+            }
+        });
+        map.addControl(new Alternador());
+        map.on('click', function () { map.scrollWheelZoom.enable(); });
+        map.on('mouseout', function () { map.scrollWheelZoom.disable(); });
+
+        var bounds = [];
+        pontos.sort(function (a, b) { return b.n - a.n; }).forEach(function (p) {
+            var cor = p.conflito > 0 ? corConflito : corLimpa;
+            var marker = L.circleMarker([p.lat, p.lon], {
+                radius: 6 + Math.sqrt(p.n) * 3,
+                color: '#ffffff', weight: 2, fillColor: cor, fillOpacity: 0.82
+            }).addTo(map);
+            marker.bindTooltip(
+                '<strong>' + esc(p.municipio) + '</strong><br>' +
+                p.n + (p.n === 1 ? ' busca' : ' buscas') +
+                (p.conflito ? ' · ' + p.conflito + ' com conflito' : ' · sem conflito') +
+                '<br><span class="sx-map-tip-date">Última: ' + esc(p.ultima) + '</span>',
+                { direction: 'top', offset: [0, -4], className: 'sx-map-tip' }
+            );
+            bounds.push([p.lat, p.lon]);
+        });
+        if (bounds.length === 1) map.setView(bounds[0], 10);
+        else map.fitBounds(bounds, { padding: [28, 28], maxZoom: 11 });
+    }
 })();

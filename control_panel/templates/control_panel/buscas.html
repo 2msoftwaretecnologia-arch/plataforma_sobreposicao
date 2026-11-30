@@ -1,82 +1,316 @@
 {% extends 'control_panel/base_dashboard.html' %}
+{% load static %}
 
 {% block title %}Buscas — Painel Administrativo{% endblock %}
 
+{% block body_class %}viz-page searches-page access-management-page{% endblock %}
+
 {% block content %}
-<div class="page-header">
-    <h1>Buscas</h1>
-</div>
+<link rel="stylesheet" href="{% static 'control_panel/css/charts.css' %}">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
-<div class="cards-row">
-    <div class="card">
-        <span class="card-label">Total de buscas</span>
-        <span class="card-value">{{ total_buscas }}</span>
+<div class="st-header">
+    <div>
+        <h1>Buscas</h1>
+        <p class="st-subtitle">
+            Análises de sobreposição feitas na plataforma
+            · {% if periodo == 'tudo' %}todo o histórico{% else %}últimos {{ periodo_label }}{% endif %}
+        </p>
     </div>
-    <div class="card">
-        <span class="card-label">Concluídas com sucesso</span>
-        <span class="card-value">{{ total_sucesso }}</span>
-    </div>
-    <div class="card">
-        <span class="card-label">Com erro</span>
-        <span class="card-value">{{ total_erros }}</span>
-    </div>
-</div>
-
-<form method="get" class="buscas-filtros">
-    <input type="text" name="q" value="{{ busca_texto }}" placeholder="Usuário, CAR ou município...">
-    <select name="tipo">
-        <option value="">Todos os tipos</option>
-        {% for valor, rotulo in search_types %}
-        <option value="{{ valor }}" {% if filtro_tipo == valor %}selected{% endif %}>{{ rotulo }}</option>
+    <nav class="st-period" aria-label="Período">
+        {% for valor, rotulo in periodos %}
+        <a href="?periodo={{ valor }}" class="{% if valor == periodo %}active{% endif %}" {% if valor == periodo %}aria-current="true"{% endif %}>{{ rotulo }}</a>
         {% endfor %}
-    </select>
-    <label class="buscas-filtro-checkbox">
-        <input type="checkbox" name="erros" value="1" {% if filtro_erros %}checked{% endif %}>
-        Somente com erro
-    </label>
-    <button type="submit" class="btn-refresh">Filtrar</button>
-    {% if filtro_tipo or filtro_erros or busca_texto %}
-    <a href="{% url 'control_panel:buscas' %}" class="buscas-limpar-filtro">Limpar filtros</a>
-    {% endif %}
-</form>
+    </nav>
+</div>
 
-<div class="card table-card">
+{% if stats.faltando %}
+<p class="sx-note">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    Mapa, municípios, bases e tempo de resposta já incluem {{ stats.facts_n }} de {{ stats.sucesso }} buscas.
+    As outras {{ stats.faltando }} são preparadas aos poucos nas próximas visitas.
+</p>
+{% endif %}
+
+{# ---------- Indicadores ---------- #}
+<div class="us-kpis">
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Buscas no período</span>
+        <span class="st-kpi-value">
+            {{ stats.total }}
+            {% if stats.delta > 0 %}<span class="us-delta up">▲ {{ stats.delta }}</span>
+            {% elif stats.delta < 0 %}<span class="us-delta down">▼ {{ stats.delta|stringformat:"d"|cut:"-" }}</span>{% endif %}
+        </span>
+        <span class="st-kpi-foot">
+            {% if stats.prev_total != None %}{{ stats.prev_total }} no período anterior{% else %}{{ stats.pessoas }} pessoa{{ stats.pessoas|pluralize }} buscaram{% endif %}
+        </span>
+        {% if stats.spark %}
+        <svg class="st-spark" viewBox="0 0 {{ stats.spark.width }} {{ stats.spark.height }}" preserveAspectRatio="none" aria-hidden="true">
+            <path d="{{ stats.spark.area }}" class="sp-area"/><path d="{{ stats.spark.line }}" class="sp-line"/>
+        </svg>
+        {% endif %}
+    </section>
+
+    <section class="st-card st-kpi us-kpi-ring">
+        <span class="st-kpi-label">Concluídas com sucesso</span>
+        <div class="us-kpi-row">
+            <div>
+                <span class="st-kpi-value">{{ stats.sucesso }}</span>
+                <span class="st-kpi-foot">{{ stats.erros }} com erro</span>
+            </div>
+            <span class="us-ring" style="--p: {{ stats.taxa_css }}; --ring: var(--series-3)" aria-label="{{ stats.taxa }} de sucesso"><span>{{ stats.taxa }}</span></span>
+        </div>
+    </section>
+
+    <section class="st-card st-kpi us-kpi-ring">
+        <span class="st-kpi-label">Encontraram conflito</span>
+        <div class="us-kpi-row">
+            <div>
+                <span class="st-kpi-value">{{ stats.conflito_n }}</span>
+                <span class="st-kpi-foot">das buscas concluídas</span>
+            </div>
+            <span class="us-ring" style="--p: {{ stats.conflito_css }}; --ring: var(--series-2)" aria-label="{{ stats.conflito_pct }} com conflito"><span>{{ stats.conflito_pct }}</span></span>
+        </div>
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Área analisada</span>
+        <span class="st-kpi-value">{{ stats.area_total }} <small class="sx-unit">ha</small></span>
+        <span class="st-kpi-foot">média de {{ stats.area_media }} por busca</span>
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Tempo de resposta</span>
+        <span class="st-kpi-value">{{ stats.tempo_mediano }}</span>
+        <span class="st-kpi-foot">mediana · 9 em 10 terminam em até {{ stats.tempo_p90 }}</span>
+    </section>
+</div>
+
+<div class="st-grid st-grid-wide">
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Buscas por dia</h2>
+            <span class="st-card-note">{% if periodo == 'tudo' %}Todo o histórico{% else %}Últimos {{ periodo_label }}{% endif %}</span>
+        </div>
+        {% if stats.serie_chart %}
+            {% include 'control_panel/partials/storage_time_chart.html' with chart=stats.serie_chart variant='blue' %}
+        {% else %}
+            <p class="st-empty">Sem buscas suficientes no período.</p>
+        {% endif %}
+    </section>
+
+    <section class="st-card">
+        <div class="st-card-head"><h2>Resultado das análises</h2></div>
+        {% if stats.resultado_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.resultado_donut center_value=stats.conflito_pct center_label="com conflito" donut_id="donut-resultado" %}
+        {% else %}
+            <p class="st-empty">Nenhuma busca no período.</p>
+        {% endif %}
+    </section>
+</div>
+
+<div class="st-grid st-grid-wide">
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Onde as pessoas buscam</h2>
+            <span class="st-card-note">Cada ponto é um imóvel analisado</span>
+        </div>
+        {% if stats.map_points %}
+        <div class="sx-map" id="sx-map" role="img" aria-label="Mapa com {{ stats.map_points|length }} locais buscados"></div>
+        <div class="sx-map-legend">
+            <span><i class="sx-dot sx-dot-conflito"></i>Teve conflito</span>
+            <span><i class="sx-dot sx-dot-limpa"></i>Sem conflito</span>
+            <span class="sx-map-hint">O tamanho do círculo cresce com o número de buscas no mesmo lugar</span>
+        </div>
+        {{ stats.map_points|json_script:"sx-map-data" }}
+        {% else %}
+            <p class="st-empty">Nenhuma busca com localização no período.</p>
+        {% endif %}
+    </section>
+
+    <section class="st-card">
+        <div class="st-card-head"><h2>Municípios mais buscados</h2><span class="st-card-note">Tocantins</span></div>
+        {% if stats.municipios %}
+        <ol class="sx-rank">
+            {% for m in stats.municipios %}
+            <li>
+                <span class="us-rank">{{ forloop.counter }}</span>
+                <span class="sx-rank-name">{{ m.label }}</span>
+                <span class="sx-rank-num"><strong>{{ m.count }}</strong><small>{{ m.share }}</small></span>
+                <span class="us-ring us-ring-sm" style="--p: {{ m.share_css }}; --ring: var(--series-1)" aria-hidden="true"></span>
+            </li>
+            {% endfor %}
+        </ol>
+        {% if stats.fora_to %}<p class="sx-foot">{{ stats.fora_to }} busca{{ stats.fora_to|pluralize }} fora do Tocantins.</p>{% endif %}
+        {% else %}
+            <p class="st-empty">Sem municípios identificados no período.</p>
+        {% endif %}
+    </section>
+</div>
+
+<div class="st-grid st-grid-wide">
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Quando as pessoas buscam</h2>
+            <span class="st-card-note">Dia da semana × hora</span>
+        </div>
+        {% if stats.heatmap %}
+        <div class="sx-heat" role="table" aria-label="Buscas por dia da semana e hora">
+            {% for row in stats.heatmap.rows %}
+            <div class="sx-heat-row" role="row">
+                <span class="sx-heat-label" role="rowheader">{{ row.label }}</span>
+                {% for c in row.cells %}
+                <span class="sx-cell{% if not c.level %} is-empty{% endif %}" role="cell"
+                      {% if c.level %}style="background: {{ c.color }}"{% endif %}
+                      data-tip="{{ c.tip }}" data-value="{{ c.value }}"></span>
+                {% endfor %}
+            </div>
+            {% endfor %}
+            <div class="sx-heat-row sx-heat-hours" aria-hidden="true">
+                <span class="sx-heat-label"></span>
+                {% for h in stats.heatmap.hours %}<span>{{ h }}</span>{% endfor %}
+            </div>
+        </div>
+        <div class="sx-heat-legend" aria-hidden="true">
+            <span>Menos</span>
+            <i class="sx-cell is-empty"></i>{% for cor in stats.heatmap.ramp %}<i class="sx-cell" style="background: {{ cor }}"></i>{% endfor %}
+            <span>Mais</span>
+        </div>
+        {% if stats.heatmap.resumo %}
+        <dl class="sx-heat-summary">
+            {% for item in stats.heatmap.resumo %}
+            <div><dt>{{ item.label }}</dt><dd>{{ item.value }}</dd><small>{{ item.note }}</small></div>
+            {% endfor %}
+        </dl>
+        {% endif %}
+        {% else %}
+            <p class="st-empty">Nenhuma busca no período.</p>
+        {% endif %}
+    </section>
+
+    <section class="st-card">
+        <div class="st-card-head"><h2>Como as pessoas buscam</h2></div>
+        {% if stats.tipo_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=stats.tipo_donut center_value=stats.total center_label="buscas" donut_id="donut-tipos" %}
+        {% else %}
+            <p class="st-empty">Nenhuma busca no período.</p>
+        {% endif %}
+    </section>
+</div>
+
+<div class="st-grid st-grid-wide">
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Bases que mais apontam conflito</h2>
+            <span class="st-card-note">% das buscas em que a base encontrou sobreposição</span>
+        </div>
+        {% if stats.bases %}
+        <ol class="sx-bases">
+            {% for b in stats.bases %}
+            <li>
+                <span class="us-ring" style="--p: {{ b.share_css }}; --ring: {{ b.color }}; --size: 54px"><span>{{ b.share }}</span></span>
+                <span class="sx-base-text"><strong>{{ b.label }}</strong><small>{{ b.count }}</small></span>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+            <p class="st-empty">Nenhum conflito encontrado no período.</p>
+        {% endif %}
+    </section>
+
+    <section class="st-card">
+        <div class="st-card-head"><h2>Tempo de resposta</h2><span class="st-card-note">Mediana por dia, em segundos</span></div>
+        {% if stats.tempo_chart %}
+            {% include 'control_panel/partials/storage_time_chart.html' with chart=stats.tempo_chart variant='violet' %}
+        {% else %}
+            <p class="st-empty">Ainda não há dias suficientes com buscas medidas.</p>
+        {% endif %}
+    </section>
+</div>
+
+{# ---------- Lista ---------- #}
+<section class="st-card us-list" id="lista-buscas">
+    <div class="st-card-head">
+        <h2>Histórico de buscas</h2>
+        <span class="st-card-note">
+            {{ total_filtrado }} busca{{ total_filtrado|pluralize }}
+            {% if filtros.ativos %}· <a href="?periodo={{ periodo }}#lista-buscas">limpar filtros</a>{% endif %}
+        </span>
+    </div>
+
+    <form method="get" class="us-filters" action="#lista-buscas">
+        <input type="hidden" name="periodo" value="{{ periodo }}">
+        <label class="us-search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="sr-only">Buscar</span>
+            <input type="search" name="q" value="{{ filtros.q }}" placeholder="Usuário, CAR ou município">
+        </label>
+        <label class="us-select"><span class="sr-only">Tipo</span>
+            <select name="tipo">
+                <option value="">Todos os tipos</option>
+                {% for valor, rotulo in search_types %}<option value="{{ valor }}" {% if filtros.tipo == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="us-select"><span class="sr-only">Resultado</span>
+            <select name="resultado">
+                <option value="">Todos os resultados</option>
+                {% for valor, rotulo in resultado_opcoes %}<option value="{{ valor }}" {% if filtros.resultado == valor %}selected{% endif %}>{{ rotulo }}</option>{% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="st-refresh">Filtrar</button>
+    </form>
+
     {% if page_obj %}
     <div class="table-scroll">
-        <table class="users-table">
+        <table class="us-table sx-table">
             <thead>
                 <tr>
-                    <th>Usuário</th>
+                    <th>Quem</th>
                     <th>Tipo</th>
-                    <th>CAR / Alvo</th>
+                    <th>Alvo</th>
                     <th>Município</th>
-                    <th>Área (ha)</th>
-                    <th>Conflitos</th>
-                    <th>Status</th>
-                    <th>Data</th>
+                    <th class="num">Área</th>
+                    <th>Resultado</th>
+                    <th class="num">Tempo</th>
+                    <th>Quando</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody>
                 {% for busca in page_obj %}
                 <tr>
-                    <td class="users-table-name">{{ busca.user.username|default:"usuário removido" }}</td>
-                    <td>{{ busca.get_search_type_display }}</td>
-                    <td>{{ busca.car_input|default:"—" }}</td>
-                    <td>{{ busca.municipio|default:"—" }}{% if busca.uf %} / {{ busca.uf }}{% endif %}</td>
-                    <td>{% if busca.area_ha != None %}{{ busca.area_ha|floatformat:2 }}{% else %}—{% endif %}</td>
-                    <td>{{ busca.conflitos_count }}</td>
                     <td>
-                        {% if busca.sucesso %}
-                        <span class="status-badge status-seguro">Sucesso</span>
+                        <div class="us-identity">
+                            <span class="us-avatar sx-avatar" style="--av: {{ busca.avatar_color }}" aria-hidden="true">{{ busca.user.username|default:"?"|slice:":1"|upper }}</span>
+                            <span class="us-identity-text"><strong>{{ busca.user.username|default:"usuário removido" }}</strong></span>
+                        </div>
+                    </td>
+                    <td data-label="Tipo">
+                        <span class="sx-type sx-type-{{ busca.search_type }}">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ busca.tipo_icon }}"/></svg>
+                            {{ busca.get_search_type_display }}
+                        </span>
+                    </td>
+                    <td data-label="Alvo"><span class="sx-target" title="{{ busca.car_input }}">{{ busca.car_input|default:"—" }}</span></td>
+                    <td data-label="Município"><span>{% if busca.municipio_exib %}{{ busca.municipio_exib }}{% if busca.uf_exib %} <span class="sx-uf">{{ busca.uf_exib }}</span>{% endif %}{% else %}<span class="st-muted">—</span>{% endif %}</span></td>
+                    <td class="num" data-label="Área">{{ busca.area_exib }}</td>
+                    <td data-label="Resultado">
+                        {% if not busca.sucesso %}
+                        <span class="us-pill sx-pill-erro" {% if busca.erro %}title="{{ busca.erro|truncatechars:300 }}"{% endif %}>Erro</span>
+                        {% elif busca.conflitos_count %}
+                        <span class="us-pill sx-pill-conflito" {% if busca.bases_conflito %}title="{{ busca.bases_conflito|join:', ' }}"{% endif %}>{{ busca.conflitos_count }} conflito{{ busca.conflitos_count|pluralize }}</span>
                         {% else %}
-                        <span class="status-badge status-lotado">Erro</span>
+                        <span class="us-pill us-pill-ok">Sem conflito</span>
                         {% endif %}
                     </td>
-                    <td>{{ busca.created_at|date:"d/m/Y H:i" }}</td>
-                    <td>
+                    <td class="num" data-label="Tempo">{{ busca.tempo_exib|default:"—" }}</td>
+                    <td data-label="Quando"><div><span>{{ busca.quando }}</span><small class="sx-date">{{ busca.created_at|date:"d/m/Y H:i" }}</small></div></td>
+                    <td class="sx-actions">
                         {% if busca.sucesso %}
-                        <a href="{% url 'control_panel:busca_detalhe' busca.pk %}" class="buscas-ver-link">Ver resultado</a>
+                        <a href="{% url 'control_panel:busca_detalhe' busca.pk %}" class="sx-open" title="Ver resultado" aria-label="Ver resultado da busca de {{ busca.created_at|date:'d/m/Y H:i' }}">
+                            <span class="sx-open-text">Ver resultado</span>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                        </a>
                         {% endif %}
                     </td>
                 </tr>
@@ -86,19 +320,18 @@
     </div>
 
     {% if page_obj.has_other_pages %}
-    <div class="buscas-paginacao">
-        {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}&tipo={{ filtro_tipo }}&q={{ busca_texto }}{% if filtro_erros %}&erros=1{% endif %}">&laquo; Anterior</a>
-        {% endif %}
+    <nav class="us-pages" aria-label="Páginas">
+        {% if page_obj.has_previous %}<a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.previous_page_number }}#lista-buscas">‹ Anterior</a>{% endif %}
         <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
-        {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}&tipo={{ filtro_tipo }}&q={{ busca_texto }}{% if filtro_erros %}&erros=1{% endif %}">Próxima &raquo;</a>
-        {% endif %}
-    </div>
+        {% if page_obj.has_next %}<a href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page_obj.next_page_number }}#lista-buscas">Próxima ›</a>{% endif %}
+    </nav>
     {% endif %}
-
     {% else %}
-    <p class="empty-state">Nenhuma busca encontrada.</p>
+    <p class="st-empty">Nenhuma busca encontrada{% if filtros.ativos %} com esses filtros{% endif %}.</p>
     {% endif %}
-</div>
+</section>
+
+<div class="st-tooltip" role="tooltip" hidden></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{% static 'control_panel/js/charts.js' %}" defer></script>
 {% endblock %}
