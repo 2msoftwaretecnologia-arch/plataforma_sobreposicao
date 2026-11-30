@@ -68,6 +68,19 @@ class UserProfile(models.Model):
         verbose_name='Profissão (outra)',
     )
     onboarding_completo = models.BooleanField(default=False, verbose_name='Onboarding concluído')
+    # Tour guiado da plataforma (ver authentication/tour.py e analysis/js/tour.js):
+    # só os usuários novos o recebem sozinho, uma vez por tela.
+    tour_guiado = models.BooleanField(
+        default=True,
+        verbose_name='Mostrar tour guiado',
+        help_text='Abre o tour sozinho na primeira visita a cada tela. Desmarque para não mostrar mais.',
+    )
+    tours_vistos = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name='Tours já vistos',
+        help_text='Telas cujo tour o usuário já concluiu ou fechou. Esvazie a lista para mostrar de novo.',
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name='Criado em')
     updated_at = models.DateTimeField(auto_now=True, verbose_name='Atualizado em')
 

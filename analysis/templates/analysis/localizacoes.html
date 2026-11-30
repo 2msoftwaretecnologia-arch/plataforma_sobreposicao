@@ -1,4 +1,4 @@
-{% load static %}
+{% load static tour_guiado %}
 {% load l10n %}
 <!DOCTYPE html>
 <html lang="pt-br">
@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/landing_page.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/landing_page.css' %}?v=20261130">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/results.css' %}">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/loader.css' %}">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -137,6 +137,7 @@
                     <a href="{% url 'lotes_cruzamento' %}" class="btn btn-outline-green">Meus lotes</a>
                     <a href="{% url 'historico' %}" class="btn btn-outline-green">Meu histórico</a>
                     <a href="{% url 'upload_zip_car' %}" class="btn btn-outline-green">Nova análise</a>
+                    <button type="button" class="btn btn-outline-green" data-tour-replay>Como usar</button>
                     {% if user.is_staff %}<a href="{% url 'control_panel:home' %}" class="btn btn-outline-green">Painel de controle</a>{% endif %}
                     <form method="post" action="{% url 'authentication:logout' %}" class="nav-logout-form">
                         {% csrf_token %}
@@ -923,5 +924,6 @@
         })();
     </script>
     {% endif %}
+    {% tour_guiado 'localizacoes' %}
 </body>
 </html>

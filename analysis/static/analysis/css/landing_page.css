@@ -1060,3 +1060,19 @@ section { padding: 92px 0; }
 
   .legal-box { flex-direction: column; }
 }
+
+/* Topo das telas internas (resultado, histórico, localizações, lotes) no
+   celular: os botões não cabem ao lado da marca e empurravam a página para
+   além da largura da tela. Passam para uma linha própria, com rolagem lateral. */
+@media (max-width: 640px) {
+  .topbar .nav:not(.lp-nav):not(.auth-nav) { flex-wrap: wrap; row-gap: 10px; padding: 10px 0; }
+  .topbar .nav:not(.lp-nav):not(.auth-nav) .nav-actions {
+    width: 100%;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .topbar .nav:not(.lp-nav):not(.auth-nav) .nav-actions::-webkit-scrollbar { display: none; }
+  .topbar .nav:not(.lp-nav):not(.auth-nav) .nav-actions .btn { flex-shrink: 0; padding: 8px 13px; font-size: 13px; }
+}

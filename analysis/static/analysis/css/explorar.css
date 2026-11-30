@@ -146,6 +146,31 @@ html, body.ex-page {
   color: var(--green-950);
 }
 
+/* "Como usar": abre o tour guiado (tour.js, data-tour-replay). */
+.ex-help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cream-50);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+
+.ex-help-btn .ico { width: 18px; height: 18px; }
+.ex-help-btn:hover { background: rgba(251, 248, 240, 0.12); }
+
+/* No celular a barra não tem espaço: o "Como usar" vai para o menu. */
+.ex-menu-list .ex-menu-help { display: none; }
+
+.ex-help-btn:focus-visible,
 .ex-analyze-btn:focus-visible,
 .ex-menu summary:focus-visible { outline: 2px solid var(--gold-400); outline-offset: 2px; }
 
@@ -761,6 +786,8 @@ html, body.ex-page {
 @media (max-width: 1080px) {
   .ex-analyze-btn span { display: none; }
   .ex-analyze-btn { padding: 9px; }
+  .ex-help-btn span { display: none; }
+  .ex-help-btn { padding: 10px; }
   .ex-top .map-view-opt span { display: none; }
   .ex-top .map-view-opt { padding: 7px 10px; }
 }
@@ -777,6 +804,11 @@ html, body.ex-page {
 
 @media (max-width: 480px) {
   .ex-brand { display: none; }
+}
+
+@media (max-width: 640px) {
+  .ex-help-btn { display: none; }
+  .ex-menu-list .ex-menu-help { display: block; }
 }
 
 @media (prefers-reduced-motion: reduce) {

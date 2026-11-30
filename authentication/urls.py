@@ -11,4 +11,5 @@ urlpatterns = [
     # Ao sair, volta para a apresentação pública (`/` sem login).
     path('sair/', LogoutView.as_view(next_page='upload_zip_car'), name='logout'),
     path('onboarding/', views.OnboardingView.as_view(), name='onboarding'),
+    path('tour/', views.tour_view, name='tour'),
 ]

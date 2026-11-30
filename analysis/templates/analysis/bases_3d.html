@@ -1,4 +1,4 @@
-{% load static %}
+{% load static tour_guiado %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -42,6 +42,7 @@
         <nav class="panel-nav" aria-label="Navegação">
             <a href="{% url 'localizacoes_kmz' %}">Localizações (KMZ)</a>
             <a href="{% url 'historico' %}">Meu histórico</a>
+            <button type="button" data-tour-replay>Como usar</button>
             {% if user.is_staff %}<a href="{% url 'control_panel:home' %}">Painel de controle</a>{% endif %}
             <form method="post" action="{% url 'authentication:logout' %}">
                 {% csrf_token %}
@@ -133,6 +134,7 @@
     <script src="{% static 'analysis/js/property_locate.js' %}?v=20261129"></script>
     <script src="{% static 'analysis/js/bases_3d.js' %}"></script>
     <script src="{% static 'analysis/js/upload.js' %}?v=20261129b" defer></script>
+    {% tour_guiado 'sicar3d' %}
 </body>
 
 </html>
