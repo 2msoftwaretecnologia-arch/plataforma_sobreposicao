@@ -37,6 +37,10 @@
                     Bases de Dados
                 </a>
             </nav>
+            <a class="sidebar-platform" href="{% url 'upload_zip_car' %}" title="Voltar para a plataforma de análise">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h5v-6h3v6h5V9.5"/></svg>
+                <span class="sidebar-platform-long">Ir para a plataforma</span><span class="sidebar-platform-short">Plataforma</span>
+            </a>
             <div class="sidebar-footer">
                 <span class="sidebar-user">{{ user.username }}</span>
                 <form method="post" action="{% url 'authentication:logout' %}">

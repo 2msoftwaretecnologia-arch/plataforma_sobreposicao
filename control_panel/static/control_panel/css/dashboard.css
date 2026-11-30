@@ -103,6 +103,27 @@ body {
     color: #ffffff;
 }
 
+/* Botão de voltar para a plataforma */
+.sidebar-platform {
+    margin: 8px 12px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #16a34a;
+    color: #ffffff;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+.sidebar-platform:hover { background: #15803d; }
+.sidebar-platform:focus-visible { outline: 3px solid #86efac; outline-offset: 2px; }
+.sidebar-platform svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sidebar-platform-short { display: none; }
+
 /* Content */
 
 .dashboard-content {
@@ -830,7 +851,12 @@ body {
     .access-management-page .sidebar { width: 100%; display: grid; grid-template-columns: 1fr auto; }
     .access-management-page .sidebar-header { grid-column: 1; grid-row: 1; padding: 17px 16px; border: 0; }
     .access-management-page .sidebar-title { font-size: .88rem; }
-    .access-management-page .sidebar-footer { grid-column: 2; grid-row: 1; margin: 0; padding: 10px 16px; border: 0; }
+    .access-management-page .sidebar { grid-template-columns: 1fr auto auto; }
+    .access-management-page .sidebar-platform { grid-column: 2; grid-row: 1; align-self: center; margin: 0; padding: 7px 11px; font-size: .78rem; }
+    .access-management-page .sidebar-platform svg { width: 15px; height: 15px; }
+    .access-management-page .sidebar-platform-long { display: none; }
+    .access-management-page .sidebar-platform-short { display: inline; }
+    .access-management-page .sidebar-footer { grid-column: 3; grid-row: 1; margin: 0; padding: 10px 16px 10px 8px; border: 0; }
     .access-management-page .sidebar-user { display: none; }
     .access-management-page .sidebar-nav { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 0 10px 10px; gap: 4px; }
     .access-management-page .sidebar-link { justify-content: center; gap: 4px; padding: 10px 4px; font-size: .68rem; }
