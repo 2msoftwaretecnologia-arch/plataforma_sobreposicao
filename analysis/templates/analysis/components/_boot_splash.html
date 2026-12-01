@@ -296,6 +296,10 @@ Os estilos ficam aqui mesmo para ela pintar sem esperar outro CSS.
     if (modo === 'login') {
         var form = splash.parentNode.querySelector('form.auth-form') || document.querySelector('form.auth-form');
         if (!form) return;
+        // O include fica dentro do cartão do formulário (.auth-grid tem
+        // z-index próprio): ali o z-index da tela só vale dentro do cartão e o
+        // topo da landing (.topbar) ficava por cima. Direto no body ela cobre tudo.
+        document.body.appendChild(splash);
         form.addEventListener('submit', function (e) {
             if (e.defaultPrevented) return;
             try { sessionStorage.setItem(INTRO_KEY, String(Date.now())); } catch (err) { /* ok */ }
