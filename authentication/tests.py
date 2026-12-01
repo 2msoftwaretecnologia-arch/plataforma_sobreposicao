@@ -359,3 +359,31 @@ class NomeDaEmpresaTests(SimpleTestCase):
         migracao.renomear_cliente(Mock(get_model=Mock(return_value=modelo)), None)
         modelo.objects.filter.assert_called_once_with(origem='cliente_agropassos')
         modelo.objects.filter.return_value.update.assert_called_once_with(origem='cliente_2m')
+
+
+class AberturaDepoisDoLoginTests(SimpleTestCase):
+    """"powered by 2M" + cursores (swarm-intro.js): uma vez, depois do login."""
+
+    def _renderiza(self, request):
+        return Template('{% load swarm_intro %}{% swarm_intro_pending as s %}{{ s }}').render(
+            Context({'request': request}))
+
+    def test_tag_consome_a_marca_da_sessao_uma_vez(self):
+        request = RequestFactory().get('/')
+        request.session = {'swarm_intro': True}
+        self.assertEqual(self._renderiza(request), 'True')
+        self.assertEqual(self._renderiza(request), 'False')
+
+    def test_tag_sem_sessao(self):
+        self.assertEqual(self._renderiza(RequestFactory().get('/')), 'False')
+
+    def test_login_marca_a_abertura(self):
+        from django.contrib.auth.views import LoginView
+        from .views import CustomLoginView
+        request = RequestFactory().post('/entrar/')
+        request.session = {}
+        view = CustomLoginView()
+        view.setup(request)
+        with patch.object(LoginView, 'form_valid', return_value='resposta'):
+            self.assertEqual(view.form_valid(Mock()), 'resposta')
+        self.assertIs(request.session['swarm_intro'], True)

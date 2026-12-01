@@ -779,11 +779,14 @@
     function telaPronta() {
         var splash = doc.getElementById('boot-splash');
         var splashFora = !splash || splash.hidden || splash.classList.contains('is-leaving');
-        return doc.readyState === 'complete' && splashFora && !doc.body.classList.contains('is-searching');
+        // Abertura depois do login (swarm-intro.js) ainda montando a tela.
+        var raiz = doc.documentElement;
+        var introFora = !raiz.classList.contains('swarm-pending') && !raiz.classList.contains('swarm-active');
+        return doc.readyState === 'complete' && splashFora && introFora && !doc.body.classList.contains('is-searching');
     }
 
     function abrirSozinho() {
-        aguardar(telaPronta, 25000)
+        aguardar(telaPronta, 45000)
             .then(function () { return aguardar(function () { return achar(definicao.requer).length > 0; }, 8000); })
             .then(function (ok) {
                 if (!ok) return; // a tela não tem o que o tour mostra: fica para a próxima
