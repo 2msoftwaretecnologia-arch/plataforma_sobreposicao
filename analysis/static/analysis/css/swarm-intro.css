@@ -118,22 +118,3 @@ html.swarm-active .swarm-show.swarm-show { visibility: visible !important; }
 /* Build cursors are born out of the logo: fade them in instead of popping. */
 .swarm-cursor { animation: swarm-fade .35s ease-out backwards; }   /* not `both`: finale fades via inline opacity */
 
-.swarm-toolbar {
-    position: absolute;
-    right: 18px;
-    bottom: 18px;
-    display: flex;
-    gap: 6px;
-    pointer-events: auto;
-}
-.swarm-toolbar button {
-    border: 1px solid rgba(0, 0, 0, .12);
-    background: rgba(255, 255, 255, .92);
-    color: #1f2937;
-    border-radius: 999px;
-    padding: 6px 12px;
-    font: 600 12px/1 Inter, system-ui, sans-serif;
-    cursor: pointer;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
-}
-.swarm-toolbar button:hover { background: #fff; }

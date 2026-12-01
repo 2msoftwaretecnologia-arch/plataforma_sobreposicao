@@ -3,7 +3,7 @@
  * the logo breaks apart and a few of those cursors go on to "rebuild" what is on
  * screen: dragging boxes, typing text, placing media and Alt-dragging duplicates.
  * The real elements are only hidden with `visibility`, so layout and page scripts
- * are never affected. Esc / "Pular" skips; "Não mostrar mais" turns it off for good.
+ * are never affected. Esc skips (TerraView: no on-screen buttons).
  *
  * TerraView: veio do CRM (crm_Agropassos/static/js/swarm-intro.js). Aqui ele só
  * começa quando a tela de carregamento (_boot_splash.html) sai, já com o mapa
@@ -23,13 +23,6 @@
     var WATCHDOG_MS = 20000;      // hard stop, whatever happens (logo ~4s + build)
     var COLORS = ['#2f855a', '#7c3aed', '#2563eb', '#db2777', '#ea580c', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#059669'];
     var LABELS = ['Mapa', 'Imagens', 'CAR', 'Camadas', 'Análise', 'Visão 3D', 'Desenho', 'Relatório', 'Busca'];
-
-    function store(key, value) {
-        try {
-            if (value === undefined) return localStorage.getItem(key);
-            localStorage.setItem(key, value);
-        } catch (e) { return null; }
-    }
 
     var aborted = false;
     var finished = false;
@@ -69,7 +62,7 @@
 
     var Sound = {
         ctx: null,
-        muted: store('swarmIntroMuted') === '1',
+        muted: false,
         init: function () {
             try {
                 var AC = window.AudioContext || window.webkitAudioContext;
@@ -598,31 +591,6 @@
     }
     function onKey(e) { if (e.key === 'Escape') finish(); }
 
-    function buildToolbar() {
-        var bar = el('div', 'swarm-toolbar', layer);
-        var sound = el('button', '', bar);
-        sound.type = 'button';
-        function label() { sound.textContent = Sound.muted ? '🔇 Som' : '🔊 Som'; }
-        label();
-        sound.addEventListener('click', function () {
-            Sound.muted = !Sound.muted;
-            store('swarmIntroMuted', Sound.muted ? '1' : '0');
-            if (Sound.ctx && Sound.ctx.state === 'suspended') Sound.ctx.resume().catch(function () {});
-            label();
-        });
-        var skip = el('button', '', bar);
-        skip.type = 'button';
-        skip.textContent = 'Pular (Esc)';
-        skip.addEventListener('click', finish);
-        var off = el('button', '', bar);
-        off.type = 'button';
-        off.textContent = 'Não mostrar mais';
-        off.addEventListener('click', function () {
-            store('swarmIntroOff', '1');
-            finish();
-        });
-    }
-
     async function start() {
         layer = el('div', 'swarm-layer', document.body);
         layer.setAttribute('aria-hidden', 'true');
@@ -637,7 +605,7 @@
         items.forEach(function (it) { it.el.classList.add('swarm-hide'); });
         root.classList.add('swarm-active');
 
-        buildToolbar();
+        // TerraView: sem os botões do CRM (Som, Pular, Não mostrar mais); Esc ainda encerra.
         document.addEventListener('keydown', onKey, true);
         setTimeout(finish, WATCHDOG_MS);
 
