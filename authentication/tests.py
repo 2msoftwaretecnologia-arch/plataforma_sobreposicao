@@ -412,3 +412,4 @@ class AberturaDepoisDoLoginTests(SimpleTestCase):
         # Virou o dia em Brasília (00h05 de lá = 03h05 UTC).
         self.assertTrue(primeiro_login_do_dia(datetime(2026, 12, 4, 2, 50, tzinfo=dt_timezone.utc),
                                               agora=datetime(2026, 12, 4, 3, 5, tzinfo=dt_timezone.utc)))
+

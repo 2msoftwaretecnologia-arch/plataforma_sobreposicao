@@ -1,4 +1,4 @@
-{% load static tour_guiado %}
+{% load static tour_guiado suporte %}
 {% load l10n report_extras %}
 <!DOCTYPE html>
 <html lang="pt-br">
@@ -394,5 +394,6 @@
 
     <script src="{% static 'analysis/js/landing_page.js' %}"></script>
     {% tour_guiado 'resultado' %}
+    {% suporte %}
 </body>
 </html>

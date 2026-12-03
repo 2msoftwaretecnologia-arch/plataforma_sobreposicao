@@ -296,6 +296,12 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Portal do cliente da 2M (CRM): o botão de suporte abre os chamados lá e busca as respostas
+# (authentication/suporte.py). A chave é gerada no CRM: manage.py conectar_sistema TerraView ...
+CRM2M_URL = config('CRM2M_URL', default='').strip().rstrip('/')
+CRM2M_TOKEN = config('CRM2M_TOKEN', default='').strip()
+CRM2M_TIMEOUT = config('CRM2M_TIMEOUT', default=8, cast=int)
+
 CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='amqp://guest:guest@localhost:5672//')
 CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND', default='django-db')
 CELERY_ACCEPT_CONTENT = ['json']

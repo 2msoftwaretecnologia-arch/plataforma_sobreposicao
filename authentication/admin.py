@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 
-from .models import UserProfile
+from .models import ConversaSuporte, MensagemSuporte, SincroniaSuporte, UserProfile
 
 
 class UserProfileInline(admin.StackedInline):
@@ -42,3 +42,40 @@ class CustomUserAdmin(UserAdmin):
 
 admin.site.unregister(User)
 admin.site.register(User, CustomUserAdmin)
+
+
+
+class MensagemSuporteInline(admin.TabularInline):
+    model = MensagemSuporte
+    extra = 0
+    can_delete = False
+    fields = ('criada_em', 'da_equipe', 'autor', 'texto', 'arquivo_nome', 'crm_id', 'lida')
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ConversaSuporte)
+class ConversaSuporteAdmin(admin.ModelAdmin):
+    """Cópia dos chamados do botão de suporte. A equipe responde no portal do cliente da 2M."""
+    list_display = ('criada_em', 'protocolo', 'tipo', 'situacao', 'user', 'pagina', 'erro')
+    list_filter = ('tipo', 'fase', 'criada_em')
+    search_fields = ('protocolo', 'mensagens__texto', 'user__username', 'user__email', 'user__profile__nome')
+    list_select_related = ('user',)
+    readonly_fields = ('user', 'tipo', 'pagina', 'navegador', 'crm_id', 'protocolo', 'fase', 'rotulo',
+                       'tentativas', 'erro', 'criada_em', 'atualizada_em')
+    inlines = (MensagemSuporteInline,)
+    actions = ('reenviar',)
+
+    @admin.action(description='Reenviar ao portal 2M agora')
+    def reenviar(self, request, queryset):
+        from . import suporte
+        enviados = sum(1 for conversa in queryset if suporte.enviar_conversa(conversa))
+        self.message_user(request, f'{enviados} de {queryset.count()} chamado(s) sem pendência no portal 2M.')
+
+
+@admin.register(SincroniaSuporte)
+class SincroniaSuporteAdmin(admin.ModelAdmin):
+    list_display = ('ultima_em', 'mensagens_depois', 'eventos_depois', 'erro')
+    readonly_fields = ('ultima_em', 'erro')

@@ -1,4 +1,4 @@
-{% load static tour_guiado swarm_intro %}
+{% load static tour_guiado suporte swarm_intro %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -175,6 +175,7 @@ propriedade é opcional e fica na gaveta "Analisar propriedade".
     <script src="{% static 'analysis/js/explorar.js' %}?v=20261129h"></script>
     <script src="{% static 'analysis/js/upload.js' %}?v=20261129b" defer></script>
     {% tour_guiado 'explorar' %}
+    {% suporte %}
     {% if swarm_intro %}<script src="{% static 'analysis/js/swarm-intro.js' %}?v=20261203-2"></script>{% endif %}
 </body>
 

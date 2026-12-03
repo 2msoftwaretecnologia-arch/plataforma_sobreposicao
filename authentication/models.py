@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from . import municipios
 
@@ -213,3 +214,147 @@ class UserProfile(models.Model):
         """Link wa.me (com o 55 do Brasil) para o número guardado."""
         digitos = ''.join(c for c in self.whatsapp if c.isdigit())
         return f'https://wa.me/55{digitos}' if digitos else ''
+
+
+
+class ConversaSuporte(models.Model):
+    """Chamado aberto pelo botão flutuante de suporte (ver `authentication/suporte.py`).
+
+    A conversa acontece no portal do cliente da 2M (CRM): o chamado vira uma solicitação lá
+    (`crm_id`, `protocolo`) e a equipe responde por lá. Aqui fica a cópia que o usuário vê no botão,
+    atualizada pela sincronização (`suporte.sincronizar`)."""
+
+    TIPO_SUGESTAO = 'sugestao'
+    TIPO_RECLAMACAO = 'reclamacao'
+    TIPO_PROBLEMA = 'problema'
+    TIPO_DUVIDA = 'duvida'
+    TIPO_CHOICES = [
+        (TIPO_SUGESTAO, 'Sugestão'),
+        (TIPO_RECLAMACAO, 'Reclamação'),
+        (TIPO_PROBLEMA, 'Problema técnico'),
+        (TIPO_DUVIDA, 'Dúvida'),
+    ]
+    # O portal só tem Falha e Atualização; o tipo daqui vai no resumo e nos detalhes técnicos.
+    TIPO_NO_PORTAL = {
+        TIPO_SUGESTAO: 'atualizacao',
+        TIPO_RECLAMACAO: 'falha',
+        TIPO_PROBLEMA: 'falha',
+        TIPO_DUVIDA: 'falha',
+    }
+    # Fases do portal em que o chamado já foi atendido.
+    FASES_FECHADAS = ('atendida', 'concluida')
+
+    MENSAGEM_MAX = 4000
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='conversas_suporte',
+        verbose_name='Usuário',
+    )
+    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, verbose_name='Tipo')
+    pagina = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name='Página',
+        help_text='Endereço da tela de onde o chamado foi aberto.',
+    )
+    navegador = models.CharField(max_length=255, blank=True, verbose_name='Navegador')
+    crm_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        unique=True,
+        verbose_name='Solicitação no portal 2M',
+        help_text='Vazio enquanto o chamado não chegou ao portal (é reenviado sozinho).',
+    )
+    protocolo = models.CharField(max_length=20, blank=True, verbose_name='Protocolo')
+    fase = models.CharField(max_length=20, blank=True, verbose_name='Situação no portal')
+    rotulo = models.CharField(max_length=60, blank=True, verbose_name='Situação (texto)')
+    tentativas = models.PositiveSmallIntegerField(default=0, verbose_name='Tentativas de envio')
+    erro = models.CharField(max_length=255, blank=True, verbose_name='Último erro de envio')
+    criada_em = models.DateTimeField(auto_now_add=True, db_index=True, verbose_name='Aberta em')
+    atualizada_em = models.DateTimeField(auto_now=True, verbose_name='Atualizada em')
+
+    class Meta:
+        db_table = 'tb_suporte_conversa'
+        verbose_name = 'Chamado de suporte'
+        verbose_name_plural = 'Chamados de suporte'
+        ordering = ['-atualizada_em']
+
+    def __str__(self):
+        return f'{self.protocolo or "(enviando)"} {self.get_tipo_display()} de {self.user or "usuário removido"}'
+
+    @property
+    def situacao(self):
+        """Texto da situação para o usuário."""
+        if self.crm_id is None:
+            return 'Enviando'
+        return self.rotulo or 'Recebida'
+
+    @property
+    def fechada(self):
+        return self.fase in self.FASES_FECHADAS
+
+
+class MensagemSuporte(models.Model):
+    """Uma mensagem de um chamado: do usuário (a primeira é o texto do chamado) ou da equipe da 2M."""
+
+    conversa = models.ForeignKey(
+        ConversaSuporte,
+        on_delete=models.CASCADE,
+        related_name='mensagens',
+        verbose_name='Chamado',
+    )
+    da_equipe = models.BooleanField(default=False, verbose_name='Da equipe 2M')
+    primeira = models.BooleanField(default=False, verbose_name='Texto do chamado')
+    autor = models.CharField(max_length=150, blank=True, verbose_name='Autor')
+    texto = models.TextField(blank=True, verbose_name='Mensagem')
+    arquivo_nome = models.CharField(max_length=255, blank=True, verbose_name='Arquivo')
+    crm_id = models.PositiveIntegerField(
+        null=True,
+        blank=True,
+        unique=True,
+        verbose_name='Mensagem no portal 2M',
+    )
+    lida = models.BooleanField(default=False, verbose_name='Lida pelo usuário')
+    criada_em = models.DateTimeField(default=timezone.now, db_index=True, verbose_name='Enviada em')
+
+    class Meta:
+        db_table = 'tb_suporte_mensagem'
+        verbose_name = 'Mensagem de suporte'
+        verbose_name_plural = 'Mensagens de suporte'
+        ordering = ['criada_em', 'pk']
+
+    def __str__(self):
+        quem = self.autor or ('Equipe 2M' if self.da_equipe else 'Usuário')
+        return f'{quem}: {self.texto[:40] or self.arquivo_nome}'
+
+    @property
+    def pendente(self):
+        """Do usuário e ainda não chegou ao portal (a primeira chega junto com o chamado)."""
+        if self.da_equipe:
+            return False
+        return self.conversa.crm_id is None if self.primeira else self.crm_id is None
+
+
+class SincroniaSuporte(models.Model):
+    """Até onde já foram buscadas as novidades do portal 2M (uma linha só, pk=1)."""
+
+    mensagens_depois = models.PositiveIntegerField(default=0)
+    eventos_depois = models.PositiveIntegerField(default=0)
+    ultima_em = models.DateTimeField(null=True, blank=True, verbose_name='Última sincronização')
+    erro = models.CharField(max_length=255, blank=True, verbose_name='Último erro')
+
+    class Meta:
+        db_table = 'tb_suporte_sincronia'
+        verbose_name = 'Sincronia do suporte'
+        verbose_name_plural = 'Sincronia do suporte'
+
+    def __str__(self):
+        return f'Sincronia (mensagens > {self.mensagens_depois}, eventos > {self.eventos_depois})'
+
+    @classmethod
+    def atual(cls):
+        return cls.objects.get_or_create(pk=1)[0]
