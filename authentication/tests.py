@@ -2,6 +2,7 @@ import importlib
 import json
 import re
 from pathlib import Path
+from datetime import datetime, timedelta, timezone as dt_timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, patch
 
@@ -9,6 +10,7 @@ from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.template import Context, Template
 from django.test import RequestFactory, SimpleTestCase
+from django.utils import timezone
 
 from . import tour
 from .views import tour_view
@@ -362,7 +364,7 @@ class NomeDaEmpresaTests(SimpleTestCase):
 
 
 class AberturaDepoisDoLoginTests(SimpleTestCase):
-    """"powered by 2M" (swarm-intro.js): uma vez, depois do login."""
+    """"powered by 2M" (swarm-intro.js): só no primeiro login do dia."""
 
     def _renderiza(self, request):
         return Template('{% load swarm_intro %}{% swarm_intro_pending as s %}{{ s }}').render(
@@ -377,13 +379,36 @@ class AberturaDepoisDoLoginTests(SimpleTestCase):
     def test_tag_sem_sessao(self):
         self.assertEqual(self._renderiza(RequestFactory().get('/')), 'False')
 
-    def test_login_marca_a_abertura(self):
+    def _login(self, ultimo_login):
         from django.contrib.auth.views import LoginView
         from .views import CustomLoginView
         request = RequestFactory().post('/entrar/')
         request.session = {}
         view = CustomLoginView()
         view.setup(request)
+        form = Mock()
+        form.get_user.return_value = SimpleNamespace(last_login=ultimo_login)
         with patch.object(LoginView, 'form_valid', return_value='resposta'):
-            self.assertEqual(view.form_valid(Mock()), 'resposta')
-        self.assertIs(request.session['swarm_intro'], True)
+            self.assertEqual(view.form_valid(form), 'resposta')
+        return request.session
+
+    def test_primeiro_login_do_dia_marca_a_abertura(self):
+        self.assertIs(self._login(None)['swarm_intro'], True)
+        ontem = timezone.now() - timedelta(days=1)
+        self.assertIs(self._login(ontem)['swarm_intro'], True)
+
+    def test_segundo_login_no_mesmo_dia_nao_marca(self):
+        self.assertNotIn('swarm_intro', self._login(timezone.now()))
+
+    def test_dia_conta_no_horario_de_brasilia(self):
+        from .views import primeiro_login_do_dia
+        # 23h de Brasília (02h UTC do dia seguinte) e 08h de Brasília: mesmo dia lá.
+        noite = datetime(2026, 12, 4, 2, 0, tzinfo=dt_timezone.utc)
+        manha = datetime(2026, 12, 3, 11, 0, tzinfo=dt_timezone.utc)
+        self.assertFalse(primeiro_login_do_dia(manha, agora=noite))
+        # 20h e 22h de Brasília (23h e 01h UTC): mesmo dia em Brasília, dias diferentes em UTC.
+        self.assertFalse(primeiro_login_do_dia(datetime(2026, 12, 3, 23, 0, tzinfo=dt_timezone.utc),
+                                               agora=datetime(2026, 12, 4, 1, 0, tzinfo=dt_timezone.utc)))
+        # Virou o dia em Brasília (00h05 de lá = 03h05 UTC).
+        self.assertTrue(primeiro_login_do_dia(datetime(2026, 12, 4, 2, 50, tzinfo=dt_timezone.utc),
+                                              agora=datetime(2026, 12, 4, 3, 5, tzinfo=dt_timezone.utc)))

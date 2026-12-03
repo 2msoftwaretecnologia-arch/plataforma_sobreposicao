@@ -1,4 +1,5 @@
 import json
+from zoneinfo import ZoneInfo
 
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -6,6 +7,7 @@ from django.contrib.auth.views import LoginView
 from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.decorators.http import require_POST
@@ -14,6 +16,19 @@ from django.views.generic.edit import CreateView
 from .forms import OnboardingForm, RegisterForm
 from . import tour
 from .models import UserProfile
+
+
+# O dia da abertura "powered by 2M" é o de Brasília (TIME_ZONE do projeto é UTC).
+FUSO_ABERTURA = ZoneInfo('America/Sao_Paulo')
+
+
+def primeiro_login_do_dia(ultimo_login, agora=None):
+    """A abertura "powered by 2M" toca uma vez por dia por usuário: só quando o
+    login anterior (`last_login`, lido antes de o login atualizá-lo) foi em outro dia."""
+    if ultimo_login is None:
+        return True
+    agora = agora or timezone.now()
+    return ultimo_login.astimezone(FUSO_ABERTURA).date() != agora.astimezone(FUSO_ABERTURA).date()
 
 
 def _safe_next_url(request):
@@ -53,10 +68,12 @@ class CustomLoginView(LoginView):
     redirect_authenticated_user = True
 
     def form_valid(self, form):
+        ultimo_login = form.get_user().last_login   # login() abaixo atualiza o campo
         response = super().form_valid(form)
-        # A próxima tela inicial abre com "powered by 2M"
+        # No primeiro login do dia, a próxima tela inicial abre com "powered by 2M"
         # (analysis/templatetags/swarm_intro.py).
-        self.request.session['swarm_intro'] = True
+        if primeiro_login_do_dia(ultimo_login):
+            self.request.session['swarm_intro'] = True
         return response
 
 
