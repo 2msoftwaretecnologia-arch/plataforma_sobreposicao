@@ -5,7 +5,7 @@ register = template.Library()
 
 @register.simple_tag(takes_context=True)
 def swarm_intro_pending(context):
-    """Abertura "powered by 2M" + cursores montando a tela (swarm-intro.js).
+    """Abertura "powered by 2M" feito de cursores (swarm-intro.js).
 
     True uma vez só, na primeira tela inicial depois do login: o
     `CustomLoginView` marca `swarm_intro` na sessão e esta tag consome."""

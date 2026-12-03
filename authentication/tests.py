@@ -362,7 +362,7 @@ class NomeDaEmpresaTests(SimpleTestCase):
 
 
 class AberturaDepoisDoLoginTests(SimpleTestCase):
-    """"powered by 2M" + cursores (swarm-intro.js): uma vez, depois do login."""
+    """"powered by 2M" (swarm-intro.js): uma vez, depois do login."""
 
     def _renderiza(self, request):
         return Template('{% load swarm_intro %}{% swarm_intro_pending as s %}{{ s }}').render(

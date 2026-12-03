@@ -1,4 +1,4 @@
-/* Swarm intro: after login, the page starts blank and a swarm of cursors rebuilds it.
+/* Swarm intro: after login, the page starts blank, the 2M logo is drawn by cursors and the page fades in.
    The real elements are only hidden (visibility), so layout never moves.
    TerraView: copiado do CRM; a tela de carregamento (#boot-splash) fica de fora. */
 
@@ -7,12 +7,8 @@ html.swarm-active .swarm-hide { visibility: hidden !important; }
 html.swarm-active .swarm-show.swarm-show { visibility: visible !important; }
 
 .swarm-show.swarm-fade { animation: swarm-fade .42s ease-out both; }
-.swarm-show.swarm-wipe { animation: swarm-wipe var(--swarm-wipe-ms, 600ms) linear both; }
-.swarm-show.swarm-sweep { animation: swarm-sweep .7s cubic-bezier(.3, .7, .2, 1) both; }
 
 @keyframes swarm-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes swarm-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes swarm-sweep { from { clip-path: inset(0 0 100% 0); opacity: .4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
 
 .swarm-layer {
     position: fixed;
@@ -24,68 +20,6 @@ html.swarm-active .swarm-show.swarm-show { visibility: visible !important; }
     transition: opacity .45s ease;
 }
 .swarm-layer.is-leaving { opacity: 0; }
-
-.swarm-cursor {
-    position: absolute;
-    left: 0;
-    top: 0;
-    will-change: transform;
-    transition: opacity .35s ease;
-}
-.swarm-cursor svg { position: absolute; display: none; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .25)); }
-.swarm-cursor[data-mode="arrow"] .swarm-c-arrow { display: block; left: -2px; top: -2px; }
-.swarm-cursor[data-mode="cross"] .swarm-c-cross { display: block; left: -11px; top: -11px; }
-.swarm-cursor[data-mode="ibeam"] .swarm-c-ibeam { display: block; left: -6px; top: -11px; }
-.swarm-cursor.is-pressed svg { transform: scale(.88); }
-
-.swarm-tag {
-    position: absolute;
-    left: 14px;
-    top: 18px;
-    padding: 2px 7px;
-    border-radius: 6px 6px 6px 2px;
-    color: #fff;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 16px;
-    white-space: nowrap;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
-}
-
-.swarm-select {
-    position: absolute;
-    box-sizing: border-box;
-    border: 1.5px solid var(--c);
-    background: color-mix(in srgb, var(--c) 8%, transparent);
-    transition: opacity .25s ease;
-}
-.swarm-select.is-media { background: rgba(148, 158, 170, .28); }
-.swarm-select.is-ghost { border-style: dashed; background: transparent; }
-.swarm-select.is-gone { opacity: 0; }
-
-.swarm-badge {
-    position: absolute;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: var(--c);
-    color: #fff;
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 15px;
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-    transition: opacity .25s ease;
-}
-.swarm-badge.is-gap { background: #ef4444; }
-.swarm-badge.is-gone { opacity: 0; }
-
-.swarm-caret {
-    position: absolute;
-    width: 1.5px;
-    background: var(--c);
-    animation: swarm-blink .9s steps(1) infinite;
-}
-@keyframes swarm-blink { 50% { opacity: 0; } }
 
 /* Opening: "powered by" + 2M Software logo drawn by a canvas full of cursors. */
 .swarm-logo-canvas {
@@ -114,7 +48,4 @@ html.swarm-active .swarm-show.swarm-show { visibility: visible !important; }
     text-indent: .62em;   /* keeps the spaced word optically centred */
 }
 .swarm-logo-text.is-gone { opacity: 0; transform: translateY(6px); }
-
-/* Build cursors are born out of the logo: fade them in instead of popping. */
-.swarm-cursor { animation: swarm-fade .35s ease-out backwards; }   /* not `both`: finale fades via inline opacity */
 

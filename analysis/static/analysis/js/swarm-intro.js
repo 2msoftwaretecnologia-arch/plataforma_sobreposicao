@@ -1,7 +1,6 @@
 /* Swarm intro — played once right after login.
- * It opens with "powered by" and the 2M Software logo drawn by hundreds of cursors;
- * the logo breaks apart and a few of those cursors go on to "rebuild" what is on
- * screen: dragging boxes, typing text, placing media and Alt-dragging duplicates.
+ * "powered by" and the 2M Software logo drawn by hundreds of cursors; when the logo
+ * breaks apart the page fades in (TerraView: sem os cursores montando a tela).
  * The real elements are only hidden with `visibility`, so layout and page scripts
  * are never affected. Esc skips (TerraView: no on-screen buttons).
  *
@@ -15,18 +14,13 @@
     var root = document.documentElement;
     if (!root.classList.contains('swarm-pending')) return;
 
-    var script = document.currentScript;
-    var userName = (script && script.dataset.userName) || 'Você';
-
-    var MAX_ITEMS = 90;
-    var BUILD_MS = 2600;          // target duration of the build phase (TerraView: metade do CRM, cursores mais rápidos)
-    var WATCHDOG_MS = 20000;      // hard stop, whatever happens (logo ~4s + build)
+    var WATCHDOG_MS = 12000;      // hard stop, whatever happens (logo ~4s)
     var COLORS = ['#2f855a', '#7c3aed', '#2563eb', '#db2777', '#ea580c', '#0891b2', '#ca8a04', '#dc2626', '#4f46e5', '#059669'];
-    var LABELS = ['Mapa', 'Imagens', 'CAR', 'Camadas', 'Análise', 'Visão 3D', 'Desenho', 'Relatório', 'Busca'];
 
     var aborted = false;
     var finished = false;
-    var layer, items = [], cursors = [];
+    var layer;
+    var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, LINK: 1, META: 1, TEMPLATE: 1, NOSCRIPT: 1, BR: 1 };
 
     /* ---------- helpers ---------- */
 
@@ -34,6 +28,7 @@
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
     function easeInOut(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
     function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+    function pan(x) { return (x / innerWidth) * 1.6 - .8; }
     function el(tag, cls, parent) {
         var n = document.createElement(tag);
         if (cls) n.className = cls;
@@ -42,20 +37,6 @@
     }
     function wait(ms) {
         return new Promise(function (res) { setTimeout(res, aborted ? 0 : ms); });
-    }
-    function tween(ms, fn, ease) {
-        ease = ease || easeInOut;
-        return new Promise(function (res) {
-            if (aborted) return res();
-            var t0 = performance.now();
-            function step(now) {
-                if (aborted) return res();
-                var p = Math.min(1, (now - t0) / ms);
-                fn(ease(p));
-                if (p < 1) requestAnimationFrame(step); else res();
-            }
-            requestAnimationFrame(step);
-        });
     }
 
     /* ---------- sound (Web Audio, synthesized, no files) ---------- */
@@ -71,10 +52,6 @@
                 this.master = this.ctx.createGain();
                 this.master.gain.value = .55;
                 this.master.connect(this.ctx.destination);
-                var len = this.ctx.sampleRate;
-                this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-                var d = this.noiseBuf.getChannelData(0);
-                for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
                 if (this.ctx.state === 'suspended') this.ctx.resume().catch(function () {});
             } catch (e) { this.ctx = null; }
         },
@@ -88,22 +65,6 @@
             } else g.connect(this.master);
             return g;
         },
-        noise: function (dur, freq, q, vol, pan) {
-            if (!this.ok()) return;
-            var t = this.ctx.currentTime;
-            var src = this.ctx.createBufferSource();
-            src.buffer = this.noiseBuf;
-            var f = this.ctx.createBiquadFilter();
-            f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
-            var g = this.out(pan);
-            g.gain.setValueAtTime(vol, t);
-            g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-            src.connect(f); f.connect(g);
-            src.start(t, Math.random() * .8, dur + .02);
-        },
-        click: function (pan) { this.noise(.035, 2600, 1.4, .3, pan); this.noise(.05, 420, 1, .12, pan); },
-        key: function (pan) { this.noise(.028, rand(3200, 4600), 2.2, .14, pan); this.noise(.04, rand(260, 360), 1.2, .09, pan); },
-        snap: function (pan) { this.noise(.02, 5200, 3, .22, pan); },
         // E major pentatonic, quantized to an eighth-note grid (~160 bpm).
         SCALE: [329.63, 369.99, 415.30, 493.88, 554.37, 659.25, 739.99, 830.61, 987.77, 1108.73],
         tone: function (freq, when, vol, decay, pan) {
@@ -136,263 +97,6 @@
             [0, 3, 5].forEach(function (n) { self.tone(self.SCALE[n], t, .06, 2.2, 0); });
         }
     };
-
-    /* ---------- snapshot: what is on screen becomes a list of build tasks ---------- */
-
-    var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, LINK: 1, META: 1, TEMPLATE: 1, NOSCRIPT: 1, BR: 1 };
-    var MEDIA_TAGS = { IMG: 1, svg: 1, SVG: 1, CANVAS: 1, VIDEO: 1, IFRAME: 1, PICTURE: 1, OBJECT: 1, EMBED: 1 };
-    var CONTROL_TAGS = { INPUT: 1, TEXTAREA: 1, SELECT: 1, BUTTON: 1 };
-
-    function transparent(color) {
-        return !color || color === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(color);
-    }
-    function hasOwnText(node) {
-        for (var c = node.firstChild; c; c = c.nextSibling) {
-            if (c.nodeType === 3 && c.nodeValue.trim()) return true;
-        }
-        return false;
-    }
-    function classify(node, cs) {
-        if (MEDIA_TAGS[node.tagName] || node.classList.contains('leaflet-container')) return 'media';
-        if (cs.backgroundImage && cs.backgroundImage.indexOf('url(') !== -1) return 'media';
-        var boxy = !transparent(cs.backgroundColor) || cs.boxShadow !== 'none' ||
-            (parseFloat(cs.borderTopWidth) > 0 && !transparent(cs.borderTopColor) && cs.borderTopStyle !== 'none') ||
-            (parseFloat(cs.borderLeftWidth) > 0 && !transparent(cs.borderLeftColor) && cs.borderLeftStyle !== 'none');
-        if (boxy || CONTROL_TAGS[node.tagName]) return 'box';
-        if (hasOwnText(node)) return 'text';
-        return null;
-    }
-
-    function snapshot() {
-        var vw = innerWidth, vh = innerHeight, found = [];
-        function walk(parent, depth) {
-            for (var node = parent.firstElementChild; node; node = node.nextElementSibling) {
-                if (SKIP_TAGS[node.tagName] || node === layer || node.id === 'boot-splash') continue;
-                var cs = getComputedStyle(node);
-                if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) === 0) continue;
-                var r = node.getBoundingClientRect();
-                var kind = classify(node, cs);
-                if (kind && r.width >= 4 && r.height >= 4 && r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw) {
-                    found.push({ el: node, kind: kind, top: r.top, left: r.left, area: r.width * r.height, depth: depth });
-                }
-                // TerraView: a barra de desenho, Comparar e o painel Desenhos/Imagem/Temáticas
-                // são controles do Leaflet, dentro do mapa. Entra só neles (não nos tiles),
-                // para os cursores montarem cada um depois do mapa.
-                var controls = node.classList.contains('leaflet-container') &&
-                    node.querySelector(':scope > .leaflet-control-container');
-                if (controls) walk(controls, depth + 1);
-                else if (kind !== 'media' && !CONTROL_TAGS[node.tagName]) walk(node, depth + 1);
-            }
-        }
-        walk(document.body, 0);
-
-        // Too many? Keep the biggest pieces; small ones appear together with their parent.
-        if (found.length > MAX_ITEMS) {
-            found.sort(function (a, b) { return b.area - a.area; });
-            found = found.slice(0, MAX_ITEMS);
-        }
-        var byEl = new Map();
-        found.forEach(function (it) { byEl.set(it.el, it); });
-        found.forEach(function (it) {
-            for (var p = it.el.parentElement; p && p !== document.body; p = p.parentElement) {
-                if (byEl.has(p)) { it.parent = byEl.get(p); break; }
-            }
-            // Repeated sibling (same tag + classes + size) → Alt-drag duplicate of the previous one.
-            var prev = it.el.previousElementSibling;
-            var master = prev && byEl.get(prev);
-            if (master && it.kind !== 'media' && prev.tagName === it.el.tagName && prev.className === it.el.className) {
-                var a = prev.getBoundingClientRect(), b = it.el.getBoundingClientRect();
-                if (Math.abs(a.width - b.width) < 6 && Math.abs(a.height - b.height) < 6) it.master = master;
-            }
-        });
-        // Top-down, parents before children.
-        found.sort(function (a, b) {
-            return (Math.floor(a.top / 90) - Math.floor(b.top / 90)) || (a.depth - b.depth) || (a.left - b.left);
-        });
-        return found;
-    }
-
-    /* ---------- cursors ---------- */
-
-    var SVG_ARROW = '<svg class="swarm-c-arrow" width="20" height="22" viewBox="0 0 20 22"><path d="M2 2 L2 18 L6.5 14 L9.5 20.5 L12.5 19.2 L9.6 12.8 L15.5 12.6 Z" fill="var(--c)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-    var SVG_CROSS = '<svg class="swarm-c-cross" width="22" height="22" viewBox="0 0 22 22"><path d="M11 1v20M1 11h20" stroke="#fff" stroke-width="3.4"/><path d="M11 1v20M1 11h20" stroke="var(--c)" stroke-width="1.5"/></svg>';
-    var SVG_IBEAM = '<svg class="swarm-c-ibeam" width="12" height="22" viewBox="0 0 12 22"><path d="M2 1.5h8M2 20.5h8M6 1.5v19" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M2 1.5h8M2 20.5h8M6 1.5v19" stroke="var(--c)" stroke-width="1.5" stroke-linecap="round"/></svg>';
-
-    function makeCursor(i) {
-        var color = COLORS[i % COLORS.length];
-        var node = el('div', 'swarm-cursor', layer);
-        node.style.setProperty('--c', color);
-        node.dataset.mode = 'arrow';
-        node.innerHTML = SVG_ARROW + SVG_CROSS + SVG_IBEAM;
-        var tag = el('span', 'swarm-tag', node);
-        tag.style.background = color;
-        tag.textContent = i === 0 ? userName : LABELS[(i - 1) % LABELS.length];
-        var c = { node: node, color: color, x: innerWidth / 2, y: innerHeight / 2 };
-        place(c, c.x, c.y);
-        return c;
-    }
-    function place(c, x, y) {
-        c.x = x; c.y = y;
-        c.node.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
-    }
-    function pan(x) { return (x / innerWidth) * 1.6 - .8; }
-
-    // Curved, slightly organic flight from the current spot to (x, y).
-    function moveTo(c, x, y, ms) {
-        var x0 = c.x, y0 = c.y, dx = x - x0, dy = y - y0;
-        var bend = rand(-.25, .25);
-        var cx = x0 + dx / 2 - dy * bend, cy = y0 + dy / 2 + dx * bend;
-        return tween(ms, function (t) {
-            var u = 1 - t;
-            place(c, u * u * x0 + 2 * u * t * cx + t * t * x, u * u * y0 + 2 * u * t * cy + t * t * y);
-        });
-    }
-    function press(c, down) {
-        c.node.classList.toggle('is-pressed', down);
-        if (down) Sound.click(pan(c.x));
-    }
-
-    /* ---------- build tasks ---------- */
-
-    function reveal(it, anim) {
-        it.el.classList.remove('swarm-hide');
-        it.el.classList.add('swarm-show', anim);
-        it.done = true;
-    }
-    function selection(c, cls) {
-        var s = el('div', 'swarm-select' + (cls ? ' ' + cls : ''), layer);
-        s.style.setProperty('--c', c.color);
-        return s;
-    }
-    function badge(c, cls) {
-        var b = el('div', 'swarm-badge' + (cls ? ' ' + cls : ''), layer);
-        b.style.setProperty('--c', c.color);
-        return b;
-    }
-    function setBox(n, x, y, w, h) {
-        n.style.left = x + 'px'; n.style.top = y + 'px';
-        n.style.width = Math.max(0, w) + 'px'; n.style.height = Math.max(0, h) + 'px';
-    }
-    function fadeOut(nodes) {
-        nodes.forEach(function (n) { n.classList.add('is-gone'); });
-        setTimeout(function () { nodes.forEach(function (n) { n.remove(); }); }, 300);
-    }
-    function visibleRect(it) {
-        var r = it.el.getBoundingClientRect();
-        var x = clamp(r.left, 0, innerWidth), y = clamp(r.top, 0, innerHeight);
-        return { x: x, y: y, w: clamp(r.right, 0, innerWidth) - x, h: clamp(r.bottom, 0, innerHeight) - y, fullW: r.width, fullH: r.height };
-    }
-
-    async function drawBox(c, it, T) {
-        var r = visibleRect(it);
-        c.node.dataset.mode = 'arrow';
-        await moveTo(c, r.x, r.y, T * .32);
-        c.node.dataset.mode = 'cross';
-        press(c, true);
-        var s = selection(c, it.kind === 'media' ? 'is-media' : '');
-        var b = badge(c);
-        await tween(T * .42, function (t) {
-            var w = r.w * t, h = r.h * t;
-            setBox(s, r.x, r.y, w, h);
-            place(c, r.x + w, r.y + h);
-            b.style.left = (r.x + w + 8) + 'px';
-            b.style.top = (r.y + h + 8) + 'px';
-            b.textContent = Math.round(r.fullW * t) + ' × ' + Math.round(r.fullH * t);
-        }, easeOut);
-        press(c, false);
-        reveal(it, it.kind === 'media' ? 'swarm-sweep' : 'swarm-fade');
-        if (Math.random() < .55 || it.kind === 'media') Sound.note(r.x / innerWidth, pan(c.x));
-        await wait(T * .14);
-        fadeOut([s, b]);
-    }
-
-    async function typeText(c, it, T) {
-        var r = visibleRect(it);
-        var lineH = Math.min(r.h, parseFloat(getComputedStyle(it.el).lineHeight) || 18);
-        c.node.dataset.mode = 'arrow';
-        await moveTo(c, r.x, r.y + lineH / 2, T * .3);
-        c.node.dataset.mode = 'ibeam';
-        press(c, true); press(c, false);
-        var caret = el('div', 'swarm-caret', layer);
-        caret.style.setProperty('--c', c.color);
-        caret.style.height = lineH + 'px';
-        caret.style.top = r.y + 'px';
-        var ms = T * .6;
-        it.el.style.setProperty('--swarm-wipe-ms', Math.round(ms) + 'ms');
-        reveal(it, 'swarm-wipe');
-        var lastKey = 0;
-        await tween(ms, function (t) {
-            var x = r.x + r.w * t;
-            caret.style.left = x + 'px';
-            place(c, x + 4, r.y + lineH / 2 + 4);
-            var now = performance.now();
-            if (now - lastKey > rand(38, 70)) { lastKey = now; Sound.key(pan(x)); }
-        }, function (t) { return t; });
-        await wait(T * .1);
-        caret.remove();
-    }
-
-    async function duplicate(c, it, T) {
-        var m = it.master.el.getBoundingClientRect(), r = it.el.getBoundingClientRect();
-        c.node.dataset.mode = 'arrow';
-        await moveTo(c, m.left + m.width / 2, m.top + m.height / 2, T * .28);
-        press(c, true);
-        var src = selection(c);
-        setBox(src, m.left, m.top, m.width, m.height);
-        var ghost = selection(c, 'is-ghost');
-        var gap = badge(c, 'is-gap');
-        var alt = badge(c);
-        alt.textContent = 'Alt';
-        var dx = r.left - m.left, dy = r.top - m.top;
-        await tween(T * .45, function (t) {
-            var gx = m.left + dx * t, gy = m.top + dy * t;
-            setBox(ghost, gx, gy, m.width, m.height);
-            place(c, gx + m.width / 2, gy + m.height / 2);
-            alt.style.left = (gx + m.width / 2 + 16) + 'px';
-            alt.style.top = (gy + m.height / 2 + 26) + 'px';
-            var vertical = Math.abs(dy) >= Math.abs(dx);
-            var space = Math.max(0, Math.round((vertical ? Math.abs(dy) - m.height : Math.abs(dx) - m.width) * (t > .98 ? 1 : t)));
-            gap.textContent = space + ' px';
-            gap.style.left = (vertical ? gx + m.width + 8 : gx - 30) + 'px';
-            gap.style.top = (vertical ? gy - 14 : gy + m.height + 6) + 'px';
-        }, easeOut);
-        press(c, false);
-        Sound.snap(pan(c.x));
-        reveal(it, 'swarm-fade');
-        if (Math.random() < .4) Sound.note(r.left / innerWidth, pan(c.x));
-        await wait(T * .12);
-        fadeOut([src, ghost, gap, alt]);
-    }
-
-    function nextTask(c) {
-        var best = null, bestD = Infinity, seen = 0;
-        for (var i = 0; i < items.length && seen < 5; i++) {
-            var it = items[i];
-            if (it.taken) continue;
-            if ((it.parent && !it.parent.done) || (it.master && !it.master.done)) continue;
-            seen++;
-            var d = Math.hypot(it.left - c.x, it.top - c.y);
-            if (d < bestD) { bestD = d; best = it; }
-        }
-        return best;
-    }
-
-    async function worker(c, T) {
-        while (!aborted) {
-            var it = nextTask(c);
-            if (!it) {
-                if (items.every(function (x) { return x.taken; })) return;
-                await wait(50);
-                continue;
-            }
-            it.taken = true;
-            var jitter = T * rand(.85, 1.15);
-            if (it.master) await duplicate(c, it, jitter);
-            else if (it.kind === 'text') await typeText(c, it, jitter);
-            else await drawBox(c, it, jitter);
-            it.done = true;
-        }
-    }
 
     /* ---------- intro: "powered by" + 2M Software logo made of cursors ---------- */
 
@@ -431,12 +135,12 @@
         return { pts: pts, step: step, x0: x0, y0: y0, W: W, H: H };
     }
 
-    // Resolves with `keep` positions (taken from the logo) as soon as the logo breaks
-    // apart, so the build cursors are born from it; the rest flies off in the background.
-    function logoIntro(keep) {
+    // Resolves as soon as the logo breaks apart (the page fades in meanwhile);
+    // the particles keep flying off in the background.
+    function logoIntro() {
         return new Promise(function (resolve) {
             var resolved = false;
-            function done(spawn) { if (!resolved) { resolved = true; resolve(spawn || []); } }
+            function done() { if (!resolved) { resolved = true; resolve(); } }
             if (aborted || !window.Path2D) return done();
 
             var vw = innerWidth, vh = innerHeight;
@@ -500,14 +204,8 @@
                 if (!arpeggioDone && t >= T_ASM) { arpeggioDone = true; Sound.arpeggio(); }
                 if (t >= T_OUT && !resolved) {
                     over.classList.add('is-gone'); under.classList.add('is-gone');
-                    // The build cursors are born from evenly spread particles of the logo.
-                    var spawn = [], stride = parts.length / Math.max(1, keep);
-                    for (var s = 0; s < keep; s++) {
-                        var pick = parts[Math.floor(s * stride + stride / 2)];
-                        if (pick) { pick.gone = true; spawn.push({ x: pick.x, y: pick.y }); }
-                    }
                     Sound.chord();
-                    done(spawn);
+                    done();
                 }
 
                 var k = t > T_OUT ? easeInOut(Math.min(1, (t - T_OUT) / OUT_MS)) : 0;
@@ -557,19 +255,6 @@
         });
     }
 
-    /* ---------- finale ---------- */
-
-    async function finale() {
-        Sound.chord();
-        await Promise.all(cursors.map(function (c) {
-            c.node.dataset.mode = 'arrow';
-            var a = Math.atan2(c.y - innerHeight / 2, c.x - innerWidth / 2) + rand(-.4, .4);
-            var dist = Math.max(innerWidth, innerHeight);
-            c.node.style.opacity = '0';
-            return moveTo(c, c.x + Math.cos(a) * dist * .35, c.y + Math.sin(a) * dist * .35, 450);
-        }));
-    }
-
     /* ---------- lifecycle ---------- */
 
     function finish() {
@@ -577,8 +262,7 @@
         finished = true;
         aborted = true;
         document.querySelectorAll('.swarm-hide, .swarm-show').forEach(function (n) {
-            n.classList.remove('swarm-hide', 'swarm-show', 'swarm-fade', 'swarm-wipe', 'swarm-sweep');
-            n.style.removeProperty('--swarm-wipe-ms');
+            n.classList.remove('swarm-hide', 'swarm-show', 'swarm-fade');
         });
         root.classList.remove('swarm-active', 'swarm-pending');
         document.removeEventListener('keydown', onKey, true);
@@ -595,14 +279,10 @@
         layer = el('div', 'swarm-layer', document.body);
         layer.setAttribute('aria-hidden', 'true');
 
-        // Read the real page with nothing hidden; no paint happens between these steps.
         root.classList.remove('swarm-pending');
-        items = snapshot();
-        if (!items.length) { finish(); return; }
         for (var n = document.body.firstElementChild; n; n = n.nextElementSibling) {
             if (n !== layer && n.id !== 'boot-splash' && !SKIP_TAGS[n.tagName]) n.classList.add('swarm-hide');
         }
-        items.forEach(function (it) { it.el.classList.add('swarm-hide'); });
         root.classList.add('swarm-active');
 
         // TerraView: sem os botões do CRM (Som, Pular, Não mostrar mais); Esc ainda encerra.
@@ -610,22 +290,14 @@
         setTimeout(finish, WATCHDOG_MS);
 
         Sound.init();
-        var count = clamp(Math.round(items.length / 10), 5, 8);   // TerraView: menos cursores, dá para ver cada painel se formar
-        var spawn = await logoIntro(count);
+        await logoIntro();
         if (aborted) return;
-        for (var i = 0; i < count; i++) {
-            var c = makeCursor(i);
-            if (spawn[i]) place(c, spawn[i].x, spawn[i].y);
-            cursors.push(c);
-        }
-        // Velocidade de cada cursor fixa (~0,45 s por peça): mais peças, mais tempo, sem correria.
-        var T = clamp(BUILD_MS * count / items.length, 420, 560);
-
-        await Promise.all(cursors.map(function (c, i) {
-            return wait(i * 70).then(function () { return worker(c, T); });
-        }));
-        if (aborted) return;
-        await finale();
+        // O logo se desfaz e a tela aparece de uma vez, num fade (sem cursores montando).
+        document.querySelectorAll('.swarm-hide').forEach(function (n) {
+            n.classList.remove('swarm-hide');
+            n.classList.add('swarm-show', 'swarm-fade');
+        });
+        await wait(450);
         finish();
     }
 

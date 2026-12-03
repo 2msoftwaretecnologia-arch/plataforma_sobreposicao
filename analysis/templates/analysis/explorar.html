@@ -28,10 +28,10 @@ propriedade é opcional e fica na gaveta "Analisar propriedade".
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/upload.css' %}?v=20261129">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/loader.css' %}">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/explorar.css' %}?v=20261130b">
-    {# Logo depois do login: "powered by 2M" feito de cursores, que depois montam a tela (swarm-intro.js). #}
+    {# Logo depois do login: "powered by 2M" feito de cursores; depois a tela aparece (swarm-intro.js). #}
     {% swarm_intro_pending as swarm_intro %}
     {% if swarm_intro %}
-    <link rel="stylesheet" href="{% static 'analysis/css/swarm-intro.css' %}?v=20261201-2">
+    <link rel="stylesheet" href="{% static 'analysis/css/swarm-intro.css' %}?v=20261203">
     <script>(function(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;var r=document.documentElement;r.classList.add('swarm-pending');setTimeout(function(){r.classList.remove('swarm-pending')},25000)}catch(e){}})();</script>
     {% endif %}
 </head>
@@ -175,7 +175,7 @@ propriedade é opcional e fica na gaveta "Analisar propriedade".
     <script src="{% static 'analysis/js/explorar.js' %}?v=20261129h"></script>
     <script src="{% static 'analysis/js/upload.js' %}?v=20261129b" defer></script>
     {% tour_guiado 'explorar' %}
-    {% if swarm_intro %}<script src="{% static 'analysis/js/swarm-intro.js' %}?v=20261201-6" data-user-name="{{ request.user.first_name|default:request.user.username }}"></script>{% endif %}
+    {% if swarm_intro %}<script src="{% static 'analysis/js/swarm-intro.js' %}?v=20261203"></script>{% endif %}
 </body>
 
 </html>

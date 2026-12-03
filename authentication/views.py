@@ -54,8 +54,8 @@ class CustomLoginView(LoginView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        # A próxima tela inicial abre com "powered by 2M" e os cursores montando
-        # a página (analysis/templatetags/swarm_intro.py).
+        # A próxima tela inicial abre com "powered by 2M"
+        # (analysis/templatetags/swarm_intro.py).
         self.request.session['swarm_intro'] = True
         return response
 
