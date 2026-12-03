@@ -300,6 +300,61 @@ class ReportPrintView(View):
         return render(request, self.template_name, data)
 
 
+def _compositor_meta(data):
+    """Textos iniciais da folha do "Compor mapa" (a pessoa edita na tela)."""
+    resultado = data.get('resultado') or {}
+    car = (data.get('car_input') or '').strip()
+    if car:
+        imovel = f"Parcela SIGEF {car}" if data.get('source_model') == 'Sigef' else f"CAR {car}"
+    else:
+        imovel = ''
+    municipio = data.get('municipio') or ''
+    uf = data.get('uf') or ''
+    local = f"{municipio}/{uf}" if municipio and uf else (municipio or uf)
+    area = ''
+    try:
+        hectares = float(resultado.get('tamanho_area'))
+        # Vírgula decimal e ponto de milhar, como no resto da plataforma.
+        area = f"{hectares:,.4f}".replace(',', '_').replace('.', ',').replace('_', '.') + ' ha'
+    except (TypeError, ValueError):
+        pass
+    titulo = 'Mapa de sobreposições' if resultado.get('alvo_geojson') else 'Mapa de localização'
+    return {
+        'titulo': titulo,
+        'subtitulo': ' · '.join(x for x in (imovel, local) if x),
+        'imovel': imovel,
+        'municipio': local,
+        'area': area,
+        'ufs_url': static('analysis/data/brasil_ufs.geojson'),
+        'imagery': {'google_tile_url': imagery_config().get('google_tile_url', '')},
+    }
+
+
+class MapComposerView(View):
+    """Compor mapa: a folha de mapa (escala, grade, legenda, estilos) que a
+    pessoa monta e baixa em PDF/PNG/JPG. O desenho e a exportação são feitos
+    no navegador (map_composer.js), a partir dos mesmos polígonos do mapa do
+    resultado (?historico=, ou a última análise da sessão)."""
+    template_name = 'analysis/compor_mapa.html'
+
+    def get(self, request):
+        pk = request.GET.get('historico', '')
+        if pk:
+            if not pk.isdigit():
+                raise Http404
+            _, data = _historico_data(request, int(pk))
+            voltar = reverse('historico_detalhe', args=[int(pk)])
+        else:
+            data = filter_result(request.session.get('last_analysis') or {}, request.user)
+            voltar = reverse('results')
+        data = format_data_map(data)
+        return render(request, self.template_name, {
+            'map_items': data.get('map_items') or [],
+            'compositor': _compositor_meta(data),
+            'voltar_url': voltar,
+        })
+
+
 class ReportTimelineView(View):
     """Foto de satélite de um ano (?ano=) da propriedade do relatório
     (?historico=, ou a última análise da sessão), para a linha do tempo."""

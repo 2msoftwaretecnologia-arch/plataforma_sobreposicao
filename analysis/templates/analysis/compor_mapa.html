@@ -1,0 +1,198 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compor mapa | TerraView</title>
+    <link rel="icon" type="image/png" href="{% static 'analysis/images/favicon.png' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="{% static 'analysis/css/map_composer.css' %}?v=20261203">
+</head>
+<body class="mc">
+    <header class="mc-top">
+        <a href="{% url 'upload_zip_car' %}" class="mc-brand">
+            <img src="{% static 'analysis/images/terraview_logo_marca.png' %}" alt="TerraView" width="900" height="265">
+        </a>
+        <div class="mc-top__title">
+            <h1>Compor mapa</h1>
+            {% if compositor.subtitulo %}<p>{{ compositor.subtitulo }}</p>{% endif %}
+        </div>
+        <a href="{{ voltar_url }}" class="mc-top__back">Ver o resultado da análise</a>
+    </header>
+
+    {% if map_items %}
+    <div class="mc-body">
+        <aside class="mc-side" aria-label="Configuração do mapa">
+            <div class="mc-side__scroll">
+                <details class="mc-sec" open>
+                    <summary>Folha e título</summary>
+                    <div class="mc-grid2">
+                        <label>Tamanho
+                            <select data-bind="paper">
+                                <option value="A4">A4</option>
+                                <option value="A3">A3</option>
+                                <option value="A2">A2</option>
+                                <option value="A1">A1</option>
+                            </select>
+                        </label>
+                        <fieldset class="mc-seg">
+                            <legend>Orientação</legend>
+                            <label><input type="radio" name="mc_orient" value="landscape" data-bind="orientation"><span>Paisagem</span></label>
+                            <label><input type="radio" name="mc_orient" value="portrait" data-bind="orientation"><span>Retrato</span></label>
+                        </fieldset>
+                    </div>
+                    <label>Título <input type="text" data-bind="title" maxlength="120"></label>
+                    <label>Subtítulo <input type="text" data-bind="subtitle" maxlength="200"></label>
+                </details>
+
+                <details class="mc-sec" open>
+                    <summary>Área e escala</summary>
+                    <p class="mc-hint">Arraste o mapa na folha para escolher a área. A roda do mouse aproxima e afasta em escalas redondas.</p>
+                    <label>Escala</label>
+                    <div class="mc-scale">
+                        <button type="button" class="mc-icon-btn" data-scale-step="-1" title="Aproximar (escala maior)">+</button>
+                        <span class="mc-scale__prefix">1:</span>
+                        <input type="text" id="mc_scale" inputmode="numeric" aria-label="Denominador da escala">
+                        <button type="button" class="mc-icon-btn" data-scale-step="1" title="Afastar (escala menor)">−</button>
+                        <select id="mc_scale_presets" aria-label="Escalas comuns">
+                            <option value="">Comuns…</option>
+                            <option value="1000">1:1.000</option>
+                            <option value="2000">1:2.000</option>
+                            <option value="2500">1:2.500</option>
+                            <option value="5000">1:5.000</option>
+                            <option value="10000">1:10.000</option>
+                            <option value="20000">1:20.000</option>
+                            <option value="25000">1:25.000</option>
+                            <option value="50000">1:50.000</option>
+                            <option value="100000">1:100.000</option>
+                            <option value="250000">1:250.000</option>
+                        </select>
+                    </div>
+                    <div class="mc-row">
+                        <button type="button" class="mc-btn" id="mc_fit_property">Enquadrar o imóvel</button>
+                        <button type="button" class="mc-btn" id="mc_fit_all">Enquadrar camadas visíveis</button>
+                    </div>
+                    <label>Fundo do mapa <select id="mc_basemap" data-bind="basemap"></select></label>
+                </details>
+
+                <details class="mc-sec" open>
+                    <summary>Camadas e estilos</summary>
+                    <p class="mc-hint">Marque o que entra no mapa, renomeie como deve sair na legenda e abra <b>Estilo</b> para cor, linha, hachura e rótulos. A camada de cima é desenhada por cima. Os estilos ficam guardados para os próximos mapas.</p>
+                    <button type="button" class="mc-link" id="mc_layers_all">Mostrar/esconder todas</button>
+                    <ul class="mc-layers" id="mc_layers"></ul>
+                </details>
+
+                <details class="mc-sec">
+                    <summary>Grade de coordenadas</summary>
+                    <label>Tipo
+                        <select data-bind="grid.type">
+                            <option value="utm">UTM (SIRGAS 2000)</option>
+                            <option value="geo">Geográfica (graus)</option>
+                            <option value="none">Sem grade</option>
+                        </select>
+                    </label>
+                    <div class="mc-grid2" data-grid-only>
+                        <label>Intervalo <select id="mc_grid_interval" data-bind="grid.interval" data-kind="number"></select></label>
+                        <label>Desenho
+                            <select data-bind="grid.style">
+                                <option value="lines">Linhas</option>
+                                <option value="crosses">Cruzetas</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="mc-grid2" data-grid-only>
+                        <label>Cor <input type="color" id="mc_grid_color" data-bind="grid.color"></label>
+                        <label class="mc-check"><input type="checkbox" data-bind="grid.labels"> Coordenadas na margem</label>
+                    </div>
+                    <p class="mc-hint mc-warn" id="mc_grid_warning" hidden>O intervalo escolhido é pequeno demais para esta escala: a grade foi omitida.</p>
+                </details>
+
+                <details class="mc-sec">
+                    <summary>Elementos da folha</summary>
+                    <label class="mc-check"><input type="checkbox" data-bind="show.legend"> Legenda</label>
+                    <label class="mc-check"><input type="checkbox" data-bind="show.north"> Seta do norte</label>
+                    <label class="mc-check"><input type="checkbox" data-bind="show.scalebar"> Barra de escala</label>
+                    <label class="mc-check"><input type="checkbox" data-bind="show.info"> Quadro de informações</label>
+                    <label>Mapa de localização
+                        <select data-bind="show.inset">
+                            <option value="brasil">Brasil</option>
+                            <option value="estado">Estado</option>
+                            <option value="none">Não mostrar</option>
+                        </select>
+                    </label>
+                </details>
+
+                <details class="mc-sec">
+                    <summary>Quadro de informações</summary>
+                    <label>Imóvel <input type="text" data-bind="info.imovel" maxlength="160"></label>
+                    <label>Município <input type="text" data-bind="info.municipio" maxlength="120"></label>
+                    <label>Área <input type="text" data-bind="info.area" maxlength="60"></label>
+                    <div class="mc-grid2">
+                        <label>Responsável técnico <input type="text" data-bind="info.responsavel" maxlength="120"></label>
+                        <label>Registro (CREA/CFT) <input type="text" data-bind="info.registro" maxlength="60"></label>
+                    </div>
+                    <label>Data <input type="text" data-bind="info.data" maxlength="40"></label>
+                    <label>Observações <textarea data-bind="info.obs" rows="2" maxlength="300"></textarea></label>
+                    <p class="mc-hint">Escala, sistema de coordenadas e fonte do fundo entram sozinhos. Responsável e registro ficam guardados neste navegador.</p>
+                </details>
+            </div>
+
+            <div class="mc-export">
+                <div class="mc-grid2">
+                    <label>Formato
+                        <select data-bind="format">
+                            <option value="pdf">PDF</option>
+                            <option value="png">PNG</option>
+                            <option value="jpg">JPG</option>
+                        </select>
+                    </label>
+                    <label>Resolução
+                        <select data-bind="dpi" data-kind="number">
+                            <option value="150">150 dpi (rascunho)</option>
+                            <option value="200">200 dpi</option>
+                            <option value="300">300 dpi (impressão)</option>
+                        </select>
+                    </label>
+                </div>
+                <button type="button" class="mc-btn mc-btn--primary" id="mc_export">Baixar mapa</button>
+                <p class="mc-status" id="mc_status" role="status" aria-live="polite"></p>
+            </div>
+        </aside>
+
+        <main class="mc-stage" id="mc_stage">
+            <div class="mc-toolbar">
+                <button type="button" class="mc-icon-btn" data-scale-step="-1" title="Aproximar">+</button>
+                <button type="button" class="mc-icon-btn" data-scale-step="1" title="Afastar">−</button>
+                <button type="button" class="mc-btn mc-btn--ghost" id="mc_reset_view">Enquadrar o imóvel</button>
+                <span class="mc-toolbar__hint">Arraste para mover · roda do mouse para a escala</span>
+            </div>
+            <div class="mc-paper" id="mc_paper">
+                <div id="mc_map"></div>
+                <canvas id="mc_overlay" aria-hidden="true"></canvas>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{% static 'analysis/js/map_composer.js' %}?v=20261203"></script>
+    {{ map_items|json_script:"mc-items" }}
+    {{ compositor|json_script:"mc-meta" }}
+    <script>
+        MapComposer.init({
+            items: JSON.parse(document.getElementById('mc-items').textContent),
+            meta: JSON.parse(document.getElementById('mc-meta').textContent)
+        });
+    </script>
+    {% else %}
+    <main class="mc-empty">
+        <h2>Não há mapa para compor</h2>
+        <p>Esta análise não tem a área do imóvel nem um ponto para mostrar no mapa. Faça uma análise com o CAR, um arquivo ou coordenadas e abra o <b>Compor mapa</b> pelo resultado.</p>
+        <a href="{{ voltar_url }}" class="mc-btn">Voltar</a>
+    </main>
+    {% endif %}
+</body>
+</html>

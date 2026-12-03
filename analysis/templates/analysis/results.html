@@ -192,6 +192,12 @@
                         Gerar relatório
                     </button>
                     {% endif %}
+                    {% if map_items %}
+                    <a href="{% url 'compor_mapa' %}{% if historico %}?historico={{ historico.pk|stringformat:"d" }}{% elif historico_id %}?historico={{ historico_id|stringformat:"d" }}{% endif %}" target="_blank" rel="noopener" class="rh-btn" title="Monte uma folha de mapa com escala, grade de coordenadas, legenda e estilos, e baixe em PDF ou imagem">
+                        <svg class="ico" aria-hidden="true"><use href="#i-map"/></svg>
+                        Compor mapa
+                    </a>
+                    {% endif %}
                     {# SHP/KML ainda saem da última análise da sessão, então ficam fora do histórico. #}
                     {% if resultado and not is_historico %}
                     <a href="{% url 'download_property_shp' %}" class="rh-btn" title="Polígono da propriedade em Shapefile">

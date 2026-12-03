@@ -1501,3 +1501,67 @@ class ReportApaSemUnidadeTests(SimpleTestCase):
         with patch.object(report_service, 'comparar_uso_solo', return_value=None):
             report_service.build_report_context(data)
         self.assertEqual(data['resultado']['resultados_por_base'][0]['areas_encontradas'], [])
+
+
+class MapComposerTests(SimpleTestCase):
+    """Página "Compor mapa": textos iniciais da folha e o template."""
+
+    def _data(self, **extra):
+        data = {
+            'car_input': 'TO-1721000-ABC',
+            'municipio': 'Palmas',
+            'uf': 'TO',
+            'resultado': {
+                'alvo_geojson': json.dumps({'type': 'Polygon', 'coordinates': [[
+                    [-48.4, -10.3], [-48.35, -10.3], [-48.35, -10.34], [-48.4, -10.3]]]}),
+                'tamanho_area': 1234.5678,
+                'poligonos_imoveis': [],
+            },
+        }
+        data.update(extra)
+        return data
+
+    def test_meta_da_folha(self):
+        from analysis.views import _compositor_meta
+
+        meta = _compositor_meta(self._data())
+        self.assertEqual(meta['imovel'], 'CAR TO-1721000-ABC')
+        self.assertEqual(meta['municipio'], 'Palmas/TO')
+        self.assertEqual(meta['area'], '1.234,5678 ha')
+        self.assertEqual(meta['titulo'], 'Mapa de sobreposições')
+        self.assertEqual(meta['subtitulo'], 'CAR TO-1721000-ABC · Palmas/TO')
+        self.assertTrue(meta['ufs_url'].endswith('analysis/data/brasil_ufs.geojson'))
+
+    def test_meta_sigef_e_sem_area(self):
+        from analysis.views import _compositor_meta
+
+        data = self._data(source_model='Sigef', municipio='', uf='')
+        data['resultado'] = {}
+        meta = _compositor_meta(data)
+        self.assertEqual(meta['imovel'], 'Parcela SIGEF TO-1721000-ABC')
+        self.assertEqual(meta['area'], '')
+        self.assertEqual(meta['municipio'], '')
+        self.assertEqual(meta['titulo'], 'Mapa de localização')
+
+    def test_template_com_e_sem_mapa(self):
+        from analysis.services.view_services.result_map_formatter import format_data_map
+        from analysis.views import _compositor_meta
+
+        data = format_data_map(self._data())
+        html = render_to_string('analysis/compor_mapa.html', {
+            'map_items': data['map_items'], 'compositor': _compositor_meta(data), 'voltar_url': '/historico/1/'})
+        self.assertIn('id="mc-items"', html)
+        self.assertIn('id="mc-meta"', html)
+        self.assertIn('analysis/js/map_composer.js', html)
+        self.assertIn('MapComposer.init', html)
+
+        vazio = render_to_string('analysis/compor_mapa.html', {
+            'map_items': [], 'compositor': _compositor_meta({}), 'voltar_url': '/results/'})
+        self.assertIn('Não há mapa para compor', vazio)
+        self.assertNotIn('MapComposer.init', vazio)
+
+    def test_rota(self):
+        from django.urls import resolve, reverse
+
+        self.assertEqual(reverse('compor_mapa'), '/mapa/compor/')
+        self.assertEqual(resolve('/mapa/compor/').url_name, 'compor_mapa')
