@@ -14,8 +14,8 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TerraView | Análise geoambiental e fundiária de imóveis rurais</title>
-    <meta name="description" content="Cruze imóveis rurais do Tocantins com 26 bases ambientais e fundiárias, veja as sobreposições no mapa 2D e 3D sobre imagens de satélite de 1984 até hoje e baixe o relatório, o KML e o SHP.">
+    <title>TerraView | Veja a situação ambiental e da terra do seu imóvel rural</title>
+    <meta name="description" content="Descubra se o seu imóvel rural no Tocantins tem embargo, desmatamento, área protegida ou terra de vizinho em cima. Veja tudo no mapa, com fotos de satélite desde 1984, e baixe o relatório.">
     <link rel="icon" type="image/png" href="{% static 'analysis/images/favicon.png' %}">
     <link rel="apple-touch-icon" href="{% static 'analysis/images/terraview_icon_180.png' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -68,9 +68,9 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                     <img class="brand-logo" src="{% static 'analysis/images/terraview_logo.png' %}" alt="TerraView — Plataforma geoambiental inteligente" width="900" height="265">
                 </a>
                 <div class="nav-links">
-                    <a href="#funcionalidades">Funcionalidades</a>
-                    <a href="#bases">Bases</a>
-                    <a href="#imagens">Imagens</a>
+                    <a href="#funcionalidades">O que faz</a>
+                    <a href="#bases">O que verificamos</a>
+                    <a href="#imagens">Satélite</a>
                     <a href="#relatorio">Relatório</a>
                     <a href="#assistente">Assistente</a>
                 </div>
@@ -137,7 +137,7 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                     <text x="62" y="40">500 m</text>
                 </g>
             </svg>
-            <p class="lp-hero-credit">Imagem real CBERS-4A · 2 m · INPE · ago/2026 &middot; polígonos ilustrativos</p>
+            <p class="lp-hero-credit">Foto de satélite real (CBERS-4A, INPE, ago/2026) &middot; as marcações são só de exemplo</p>
         </div>
         <div class="container">
             <div class="hero-grid">
@@ -146,9 +146,9 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                         <svg class="ico"><use href="#i-pin"/></svg>
                         Imóveis rurais do Tocantins
                     </div>
-                    <h1>Tudo o que pesa sobre um imóvel rural, <em>num só mapa</em>.</h1>
+                    <h1>Saiba se a sua terra tem alguma pendência, <em>num só mapa</em>.</h1>
                     <p class="hero-text">
-                        Informe o CAR, envie o shapefile ou desenhe a área. A plataforma cruza o imóvel com 26 bases ambientais e fundiárias, mostra cada sobreposição no mapa 2D e 3D, sobre imagens de satélite de 1984 até hoje, e entrega o relatório pronto para imprimir.
+                        Informe o número do CAR, envie o arquivo do topógrafo ou marque a área no mapa. A plataforma confere o imóvel em 26 cadastros do governo (embargo, desmatamento, reserva, terra indígena, vizinhos e outros), mostra tudo no mapa com fotos de satélite desde 1984 e entrega um relatório pronto para imprimir.
                     </p>
                     <div class="cta-area">
                         {% if user.is_authenticated %}
@@ -165,9 +165,9 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                         {% endif %}
                     </div>
                     <div class="hero-footnote">
-                        <div class="footnote-item"><svg class="ico"><use href="#i-layers"/></svg> 26 bases cruzadas</div>
-                        <div class="footnote-item"><svg class="ico"><use href="#i-satellite"/></svg> Imagens de 1984 a hoje</div>
-                        <div class="footnote-item"><svg class="ico"><use href="#i-doc"/></svg> Relatório, KML e SHP</div>
+                        <div class="footnote-item"><svg class="ico"><use href="#i-layers"/></svg> 26 cadastros conferidos</div>
+                        <div class="footnote-item"><svg class="ico"><use href="#i-satellite"/></svg> Fotos de satélite desde 1984</div>
+                        <div class="footnote-item"><svg class="ico"><use href="#i-doc"/></svg> Relatório e mapas para baixar</div>
                     </div>
                 </div>
 
@@ -179,7 +179,7 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                                 <div class="lp-hud-title">Resultado da análise</div>
                                 <div class="lp-hud-sub">Imóvel de exemplo &bull; 547,4 ha</div>
                             </div>
-                            <span class="online">26 bases</span>
+                            <span class="online">26 cadastros</span>
                         </div>
                         <div class="lp-legend">
                             <span><i class="is-gold"></i>Imóvel</span>
@@ -189,8 +189,8 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                         </div>
                         <div class="lp-check"><span>Embargo do IBAMA</span><b class="lp-ok">Não</b></div>
                         <div class="lp-check"><span>Terra indígena ou quilombola</span><b class="lp-ok">Não</b></div>
-                        <div class="lp-check"><span>Desmatamento após 2008 (PRODES)</span><b class="lp-ok">Não</b></div>
-                        <div class="lp-check"><span>APP do rio dentro do imóvel</span><b class="lp-info">6,6 ha</b></div>
+                        <div class="lp-check"><span>Desmatamento depois de 2008</span><b class="lp-ok">Não</b></div>
+                        <div class="lp-check"><span>Beira de rio protegida (APP)</span><b class="lp-info">6,6 ha</b></div>
                         <div class="lp-check"><span>Reserva Legal declarada</span><b class="lp-info">115,6 ha</b></div>
                     </div>
                 </div>
@@ -205,62 +205,62 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     <section id="funcionalidades" class="contour-bg lp-anchor">
         <div class="container">
             <p class="section-label reveal">O que a plataforma faz</p>
-            <h2 class="section-title reveal">Da busca do imóvel ao relatório final, sem trocar de ferramenta.</h2>
-            <p class="section-description reveal">Tudo o que um consultor costuma fazer em várias telas e programas, reunido num mapa só.</p>
+            <h2 class="section-title reveal">Do número do CAR ao relatório na mão, tudo num lugar só.</h2>
+            <p class="section-description reveal">O que antes pedia vários sites e programas, agora você vê num mapa só.</p>
 
             <div class="cards-grid lp-features">
                 <a href="#entradas" class="feature-card reveal">
                     <div class="icon-badge"><svg class="ico"><use href="#i-layers"/></svg></div>
-                    <h3>Análise de sobreposição</h3>
-                    <p>Cruza a área com 26 bases oficiais e calcula, item por item, quantos hectares de cada uma caem dentro do imóvel.</p>
-                    <span class="lp-card-link">Formas de entrada <svg class="ico"><use href="#i-arrow"/></svg></span>
+                    <h3>Confere a sua terra</h3>
+                    <p>Compara a sua área com 26 cadastros oficiais e mostra quantos hectares de cada um caem dentro da sua terra.</p>
+                    <span class="lp-card-link">Como começar <svg class="ico"><use href="#i-arrow"/></svg></span>
                 </a>
                 <a href="#mapa" class="feature-card reveal reveal-delay-1">
                     <div class="icon-badge"><svg class="ico"><use href="#i-cube"/></svg></div>
-                    <h3>Mapa 2D e 3D</h3>
-                    <p>Navegue livremente pelo Tocantins, veja a imagem de satélite sobre o relevo e compare o mapa e o 3D lado a lado.</p>
+                    <h3>Mapa plano e em 3D</h3>
+                    <p>Veja a foto de satélite da sua região, com os morros e as baixadas em 3D, e compare as duas visões lado a lado.</p>
                     <span class="lp-card-link">Ver o mapa <svg class="ico"><use href="#i-arrow"/></svg></span>
                 </a>
                 <a href="#mapa" class="feature-card reveal reveal-delay-2">
                     <div class="icon-badge"><svg class="ico"><use href="#i-pen"/></svg></div>
-                    <h3>Busca e desenho</h3>
-                    <p>Vá direto a um município, a um CAR ou a uma coordenada. Desenhe polígonos, linhas e pontos e analise a área desenhada.</p>
+                    <h3>Procure e marque</h3>
+                    <p>Ache a sua terra pelo nome da cidade, pelo número do CAR ou pela coordenada do GPS. Também dá para riscar a área no mapa e conferir.</p>
                     <span class="lp-card-link">Ver o mapa <svg class="ico"><use href="#i-arrow"/></svg></span>
                 </a>
                 <a href="#imagens" class="feature-card reveal">
                     <div class="icon-badge"><svg class="ico"><use href="#i-satellite"/></svg></div>
-                    <h3>Imagens de 40 anos</h3>
-                    <p>Landsat desde 1984, Sentinel-2 mês a mês, CBERS de 2 m e o histórico da Esri: compare 2008 com hoje.</p>
-                    <span class="lp-card-link">Linha do tempo <svg class="ico"><use href="#i-arrow"/></svg></span>
+                    <h3>Fotos de 40 anos</h3>
+                    <p>Fotos de satélite de 1984 até este mês. Compare como a terra estava em 2008 com como ela está hoje.</p>
+                    <span class="lp-card-link">Ver as fotos <svg class="ico"><use href="#i-arrow"/></svg></span>
                 </a>
                 <a href="#imagens" class="feature-card reveal reveal-delay-1">
                     <div class="icon-badge"><svg class="ico"><use href="#i-fire"/></svg></div>
-                    <h3>Camadas temáticas</h3>
-                    <p>Uso do solo e área queimada do MapBiomas, alertas DETER, focos de calor do INPE, declividade e relevo sombreado.</p>
-                    <span class="lp-card-link">Linha do tempo <svg class="ico"><use href="#i-arrow"/></svg></span>
+                    <h3>Fogo, uso da terra e declive</h3>
+                    <p>Mostra onde teve queimada, o que é lavoura, pasto ou mato, os alertas de desmatamento, os focos de fogo e a inclinação do terreno.</p>
+                    <span class="lp-card-link">Ver as fotos <svg class="ico"><use href="#i-arrow"/></svg></span>
                 </a>
                 <a href="#relatorio" class="feature-card reveal reveal-delay-2">
                     <div class="icon-badge"><svg class="ico"><use href="#i-doc"/></svg></div>
-                    <h3>Relatório da propriedade</h3>
-                    <p>Veredito em linguagem simples, as perguntas que importam, Reserva Legal, uso do solo 2008 × hoje e cada ocorrência explicada.</p>
+                    <h3>Relatório fácil de ler</h3>
+                    <p>Começa pela resposta direta (está tudo certo ou tem algo para conferir) e depois explica cada ponto sem complicação.</p>
                     <span class="lp-card-link">Ver o relatório <svg class="ico"><use href="#i-arrow"/></svg></span>
                 </a>
                 <a href="#relatorio" class="feature-card reveal">
                     <div class="icon-badge"><svg class="ico"><use href="#i-download"/></svg></div>
                     <h3>Arquivos para baixar</h3>
-                    <p>KML e SHP do imóvel, de cada base e de todas as sobreposições, e a imagem de satélite em GeoTIFF recortada no contorno.</p>
+                    <p>Baixe o contorno da terra e das áreas encontradas para abrir no Google Earth ou mandar para o seu técnico, e a foto de satélite recortada.</p>
                     <span class="lp-card-link">Ver o relatório <svg class="ico"><use href="#i-arrow"/></svg></span>
                 </a>
                 <a href="#lote" class="feature-card reveal reveal-delay-1">
                     <div class="icon-badge"><svg class="ico"><use href="#i-grid"/></svg></div>
-                    <h3>Análise em lote</h3>
-                    <p>Envie KMZ com dezenas de pontos, descubra em qual CAR ou parcela do SIGEF cada um está e cruze todos de uma vez.</p>
+                    <h3>Várias áreas de uma vez</h3>
+                    <p>Tem várias fazendas ou dezenas de pontos? Envie tudo junto e a plataforma confere um por um.</p>
                     <span class="lp-card-link">Como funciona <svg class="ico"><use href="#i-arrow"/></svg></span>
                 </a>
                 <a href="#assistente" class="feature-card reveal reveal-delay-2">
                     <div class="icon-badge"><svg class="ico"><use href="#i-chat"/></svg></div>
-                    <h3>Assistente de IA</h3>
-                    <p>Peça análises, mapas e relatórios conversando com o Claude ou o ChatGPT, conectados à sua conta.</p>
+                    <h3>Assistente que conversa</h3>
+                    <p>Peça a análise, o mapa e o relatório escrevendo como numa conversa, pelo Claude ou pelo ChatGPT ligados à sua conta.</p>
                     <span class="lp-card-link">Exemplos <svg class="ico"><use href="#i-arrow"/></svg></span>
                 </a>
             </div>
@@ -271,20 +271,20 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     <section id="entradas" class="bases-section rows-bg lp-anchor">
         <div class="container input-grid">
             <div>
-                <p class="section-label reveal">Entrada de dados</p>
+                <p class="section-label reveal">Por onde começar</p>
                 <h2 class="section-title reveal">Comece com o que você tiver em mãos.</h2>
                 <p class="lead-text reveal">
-                    Número do CAR, arquivo do topógrafo, PDF do cadastro ou só um ponto no mapa: a plataforma encontra a geometria do imóvel e mostra a área antes mesmo de analisar.
+                    O número do CAR, o arquivo que o topógrafo passou, o PDF do cadastro ou só um ponto no mapa: a plataforma acha o desenho da sua terra e mostra o tamanho dela antes mesmo de conferir.
                 </p>
                 <div class="input-list">
                     <div class="input-item reveal"><svg class="ico"><use href="#i-check"/></svg> Número do CAR</div>
-                    <div class="input-item reveal"><svg class="ico"><use href="#i-check"/></svg> Shapefile (.zip)</div>
-                    <div class="input-item reveal reveal-delay-1"><svg class="ico"><use href="#i-check"/></svg> KML ou KMZ</div>
-                    <div class="input-item reveal reveal-delay-1"><svg class="ico"><use href="#i-check"/></svg> Coordenadas</div>
+                    <div class="input-item reveal"><svg class="ico"><use href="#i-check"/></svg> Arquivo do topógrafo (.zip)</div>
+                    <div class="input-item reveal reveal-delay-1"><svg class="ico"><use href="#i-check"/></svg> Arquivo do Google Earth</div>
+                    <div class="input-item reveal reveal-delay-1"><svg class="ico"><use href="#i-check"/></svg> Coordenadas do GPS</div>
                     <div class="input-item reveal reveal-delay-2"><svg class="ico"><use href="#i-check"/></svg> Recibo do CAR (PDF)</div>
                     <div class="input-item reveal reveal-delay-2"><svg class="ico"><use href="#i-check"/></svg> Demonstrativo do CAR (PDF)</div>
-                    <div class="input-item reveal reveal-delay-3"><svg class="ico"><use href="#i-check"/></svg> Área desenhada no mapa</div>
-                    <div class="input-item reveal reveal-delay-3"><svg class="ico"><use href="#i-check"/></svg> Parcela do SIGEF</div>
+                    <div class="input-item reveal reveal-delay-3"><svg class="ico"><use href="#i-check"/></svg> Área riscada no mapa</div>
+                    <div class="input-item reveal reveal-delay-3"><svg class="ico"><use href="#i-check"/></svg> Parcela do INCRA (SIGEF)</div>
                 </div>
             </div>
 
@@ -292,15 +292,15 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
             <div class="lp-entry reveal reveal-delay-1" aria-hidden="true">
                 <div class="lp-entry-head">
                     <strong>Análise de propriedade</strong>
-                    <span>Cruza a área com as bases ambientais e fundiárias do Tocantins.</span>
+                    <span>Confere a sua área nos cadastros ambientais e de terra do Tocantins.</span>
                 </div>
-                <div class="lp-entry-label">Modo de análise</div>
+                <div class="lp-entry-label">Como você quer informar a área</div>
                 <div class="lp-pills">
                     <span>ZIP</span><span>KML</span><span>Coordenadas</span><span class="is-on">CAR</span><span>Demonstrativo</span><span>Recibo</span>
                 </div>
                 <div class="lp-entry-label">Número do CAR</div>
                 <div class="lp-field">TO-1721000-<span>████████████████████</span></div>
-                <div class="lp-entry-label">Coordenadas aceitas</div>
+                <div class="lp-entry-label">Coordenadas que funcionam</div>
                 <div class="lp-coords">
                     <code>-9.581852, -48.526588</code>
                     <code>9°34'54.7"S 48°31'35.7"W</code>
@@ -316,47 +316,47 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
         <div class="container">
             <div class="bases-header">
                 <div>
-                    <p class="section-label reveal">Bases de dados</p>
-                    <h2 class="section-title reveal">26 bases cruzadas em cada análise.</h2>
-                    <p class="section-description reveal">Ambientais, fundiárias, de fiscalização e o que o próprio CAR declara. Cada ocorrência vem com a área em hectares, calculada em SIRGAS 2000 / UTM 22S, e o relatório informa quando cada base foi atualizada.</p>
+                    <p class="section-label reveal">O que verificamos</p>
+                    <h2 class="section-title reveal">26 cadastros oficiais conferidos em cada análise.</h2>
+                    <p class="section-description reveal">Meio ambiente, documentos da terra, embargos e multas, e o que foi declarado no seu próprio CAR. Para cada coisa encontrada você vê quantos hectares pegam na sua terra e a data em que aquela informação foi atualizada.</p>
                 </div>
-                <div class="soon-badge reveal"><svg class="ico"><use href="#i-sparkle"/></svg> Bases atualizadas pelo painel</div>
+                <div class="soon-badge reveal"><svg class="ico"><use href="#i-sparkle"/></svg> Cadastros atualizados pela nossa equipe</div>
             </div>
 
             <div class="lp-base-groups">
                 <div class="lp-base-group reveal">
-                    <div class="lp-base-head"><span class="database-icon"><svg class="ico"><use href="#i-map"/></svg></span><h3>Fundiário e cadastro</h3></div>
+                    <div class="lp-base-head"><span class="database-icon"><svg class="ico"><use href="#i-map"/></svg></span><h3>Documentos da terra</h3></div>
                     <ul class="lp-chips">
-                        <li>SICAR (CAR federal)</li><li>CAR Estadual (2023)</li><li>SIGEF</li><li>SNIC</li><li>Assentamentos rurais</li><li>Municípios</li>
+                        <li>CAR federal (SICAR)</li><li>CAR do Estado (2023)</li><li>Georreferenciamento do INCRA (SIGEF)</li><li>Cadastro de imóveis (SNIC)</li><li>Assentamentos</li><li>Limites dos municípios</li>
                     </ul>
                 </div>
                 <div class="lp-base-group reveal reveal-delay-1">
-                    <div class="lp-base-head"><span class="database-icon"><svg class="ico"><use href="#i-doc"/></svg></span><h3>Declarado no CAR</h3></div>
+                    <div class="lp-base-head"><span class="database-icon"><svg class="ico"><use href="#i-doc"/></svg></span><h3>O que o seu CAR declara</h3></div>
                     <ul class="lp-chips">
-                        <li>APP</li><li>Reserva Legal</li><li>Vegetação nativa</li><li>Área consolidada</li><li>Uso restrito</li><li>Pousio</li><li>Servidão administrativa</li><li>Hidrografia</li>
+                        <li>Beira de rio e nascente (APP)</li><li>Reserva Legal</li><li>Mata nativa</li><li>Área aberta antes de 2008 (consolidada)</li><li>Uso restrito</li><li>Terra em descanso (pousio)</li><li>Faixa de linhas e estradas (servidão)</li><li>Rios e córregos</li>
                     </ul>
                 </div>
                 <div class="lp-base-group reveal reveal-delay-2">
                     <div class="lp-base-head"><span class="database-icon"><svg class="ico"><use href="#i-shield"/></svg></span><h3>Áreas protegidas e comunidades</h3></div>
                     <ul class="lp-chips">
-                        <li>Unidades de Conservação</li><li>APAs</li><li>Terras Indígenas</li><li>Comunidades Quilombolas</li><li>Veredas</li>
+                        <li>Parques e reservas (Unidades de Conservação)</li><li>Áreas de Proteção Ambiental (APA)</li><li>Terras indígenas</li><li>Comunidades quilombolas</li><li>Veredas</li>
                     </ul>
                 </div>
                 <div class="lp-base-group reveal">
-                    <div class="lp-base-head"><span class="database-icon lp-icon-terra"><svg class="ico"><use href="#i-alert"/></svg></span><h3>Desmatamento e fiscalização</h3></div>
+                    <div class="lp-base-head"><span class="database-icon lp-icon-terra"><svg class="ico"><use href="#i-alert"/></svg></span><h3>Desmatamento e embargos</h3></div>
                     <ul class="lp-chips">
-                        <li>PRODES</li><li>Alertas MapBiomas</li><li>Embargos do IBAMA</li>
+                        <li>Desmatamento oficial (PRODES)</li><li>Alertas de desmatamento (MapBiomas)</li><li>Embargos do IBAMA</li>
                     </ul>
                 </div>
                 <div class="lp-base-group reveal reveal-delay-1">
-                    <div class="lp-base-head"><span class="database-icon"><svg class="ico"><use href="#i-leaf"/></svg></span><h3>Ordenamento e infraestrutura</h3></div>
+                    <div class="lp-base-head"><span class="database-icon"><svg class="ico"><use href="#i-leaf"/></svg></span><h3>Zoneamento e estradas</h3></div>
                     <ul class="lp-chips">
-                        <li>Zoneamento</li><li>Fitoecologia</li><li>IPUCA</li><li>Rodovias</li>
+                        <li>Zoneamento do Estado</li><li>Tipos de vegetação (fitoecologia)</li><li>Ipucas (matas em áreas alagáveis)</li><li>Rodovias</li>
                     </ul>
                 </div>
                 <div class="lp-base-group lp-base-note reveal reveal-delay-2">
                     <div class="lp-base-head"><span class="database-icon"><svg class="ico"><use href="#i-key"/></svg></span><h3>Para equipes</h3></div>
-                    <p>Bases internas podem ser restritas a grupos (Funcionários, Parceiros, Consultores). Cada conta cruza só as bases liberadas para ela, também em lotes, relatórios e no assistente.</p>
+                    <p>Empresas e escritórios podem ter cadastros próprios, que só aparecem para quem tem permissão (funcionários, parceiros ou consultores).</p>
                 </div>
             </div>
         </div>
@@ -365,9 +365,9 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     <!-- ===== Imagens ===== -->
     <section id="imagens" class="steps-section lp-anchor">
         <div class="container">
-            <p class="section-label reveal">Imagens de satélite</p>
-            <h2 class="section-title reveal">Volte no tempo até 1984 e veja o que mudou no imóvel.</h2>
-            <p class="lp-dark-text reveal">Escolha o sensor, o ano ou o mês e a cena, com a data e a nuvem de cada passagem. O marco de 2008 do Código Florestal fica a um clique de distância.</p>
+            <p class="section-label reveal">Fotos de satélite</p>
+            <h2 class="section-title reveal">Volte no tempo até 1984 e veja o que mudou na sua terra.</h2>
+            <p class="lp-dark-text reveal">Escolha o ano ou o mês e veja a foto de satélite daquela época, com a data e se tinha nuvem. O ano de 2008, que é o marco da lei ambiental (Código Florestal), fica a um clique.</p>
 
             {% comment %}
             Antes e depois com imagens reais do mesmo recorte no Tocantins:
@@ -392,7 +392,7 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                     <span class="lp-compare-handle" aria-hidden="true"><svg class="ico is-flip"><use href="#i-arrow"/></svg><svg class="ico"><use href="#i-arrow"/></svg></span>
                     <input type="range" min="0" max="100" value="60" aria-label="Mover a divisão entre a imagem antiga e a de 2026">
                 </div>
-                <p class="lp-compare-note">Imagens reais do mesmo trecho do Tocantins. Arraste para comparar.</p>
+                <p class="lp-compare-note">Fotos reais do mesmo pedaço do Tocantins. Arraste a barra para comparar o antes e o depois.</p>
             </div>
 
             <div class="lp-comps">
@@ -402,18 +402,18 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                 </figure>
                 <figure class="reveal reveal-delay-1">
                     <img src="{% static 'analysis/images/landing/composicao-falsa.webp' %}" alt="A mesma área em falsa cor, vegetação em vermelho" width="560" height="420" loading="lazy">
-                    <figcaption><b>Falsa cor</b> vegetação em vermelho</figcaption>
+                    <figcaption><b>Falsa cor</b> a mata aparece em vermelho</figcaption>
                 </figure>
                 <figure class="reveal reveal-delay-2">
                     <img src="{% static 'analysis/images/landing/composicao-agri.webp' %}" alt="A mesma área na composição agricultura" width="560" height="420" loading="lazy">
-                    <figcaption><b>Agricultura</b> lavoura × solo exposto</figcaption>
+                    <figcaption><b>Agricultura</b> separa lavoura de terra sem planta</figcaption>
                 </figure>
                 <figure class="reveal reveal-delay-3">
                     <img src="{% static 'analysis/images/landing/composicao-ndvi.webp' %}" alt="A mesma área em NDVI, do vermelho ao verde conforme o vigor" width="560" height="420" loading="lazy">
-                    <figcaption><b>NDVI</b> vigor da vegetação</figcaption>
+                    <figcaption><b>NDVI</b> mostra se as plantas estão fortes ou fracas</figcaption>
                 </figure>
             </div>
-            <p class="lp-comps-note reveal">Sentinel-2 (Copernicus), 22/08/2026 &middot; a mesma cena nas composições da plataforma</p>
+            <p class="lp-comps-note reveal">Foto Sentinel-2 (Copernicus), 22/08/2026 &middot; a mesma área vista de quatro jeitos diferentes</p>
 
             <div class="lp-timeline reveal" role="img" aria-label="Linha do tempo das imagens disponíveis, de 1984 até hoje">
                 <div class="lp-tl-axis">
@@ -421,12 +421,12 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                 </div>
                 <div class="lp-tl-mark" style="--y:2008"><span>Código Florestal</span></div>
                 <div class="lp-tl-row"><span class="lp-tl-name">Landsat 4, 5 e 7 <small>30 m</small></span><span class="lp-tl-track"><i style="--a:1984;--b:2012"></i></span></div>
-                <div class="lp-tl-row"><span class="lp-tl-name">MapBiomas uso do solo <small>30 m</small></span><span class="lp-tl-track"><i class="is-gold" style="--a:1985;--b:2025"></i></span></div>
-                <div class="lp-tl-row"><span class="lp-tl-name">MapBiomas Fogo <small>30 m</small></span><span class="lp-tl-track"><i class="is-terra" style="--a:1985;--b:2025"></i></span></div>
-                <div class="lp-tl-row"><span class="lp-tl-name">Focos de calor INPE</span><span class="lp-tl-track"><i class="is-terra" style="--a:1998;--b:2026"></i></span></div>
+                <div class="lp-tl-row"><span class="lp-tl-name">Uso da terra (MapBiomas)</span><span class="lp-tl-track"><i class="is-gold" style="--a:1985;--b:2025"></i></span></div>
+                <div class="lp-tl-row"><span class="lp-tl-name">Queimadas (MapBiomas)</span><span class="lp-tl-track"><i class="is-terra" style="--a:1985;--b:2025"></i></span></div>
+                <div class="lp-tl-row"><span class="lp-tl-name">Focos de fogo (INPE)</span><span class="lp-tl-track"><i class="is-terra" style="--a:1998;--b:2026"></i></span></div>
                 <div class="lp-tl-row"><span class="lp-tl-name">CBERS-2B HRC <small>2,7 m</small></span><span class="lp-tl-track"><i style="--a:2007;--b:2010"></i></span></div>
                 <div class="lp-tl-row"><span class="lp-tl-name">Landsat 8 e 9 <small>30 m</small></span><span class="lp-tl-track"><i style="--a:2013;--b:2026"></i></span></div>
-                <div class="lp-tl-row"><span class="lp-tl-name">Esri Wayback <small>alta resolução</small></span><span class="lp-tl-track"><i style="--a:2014;--b:2026"></i></span></div>
+                <div class="lp-tl-row"><span class="lp-tl-name">Esri Wayback <small>bem detalhada</small></span><span class="lp-tl-track"><i style="--a:2014;--b:2026"></i></span></div>
                 <div class="lp-tl-row"><span class="lp-tl-name">Sentinel-2 mês a mês <small>10 m</small></span><span class="lp-tl-track"><i style="--a:2015.5;--b:2026"></i></span></div>
                 <div class="lp-tl-row"><span class="lp-tl-name">CBERS-4A <small>2 m</small></span><span class="lp-tl-track"><i style="--a:2020;--b:2026"></i></span></div>
             </div>
@@ -434,18 +434,18 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
             <div class="steps-grid lp-img-grid">
                 <div class="step-card reveal">
                     <div class="step-top"><div class="icon-badge"><svg class="ico"><use href="#i-satellite"/></svg></div></div>
-                    <h3>Cenas antigas corrigidas</h3>
-                    <p>As cenas CBERS-2B de 2007–2010 têm a posição corrigida pelo Landsat da mesma data, e “Melhorar imagem” dá mais contraste e nitidez.</p>
+                    <h3>Fotos antigas acertadas</h3>
+                    <p>As fotos de 2007 a 2010 são ajustadas para ficar no lugar certo, e o botão “Melhorar imagem” deixa tudo mais nítido.</p>
                 </div>
                 <div class="step-card reveal reveal-delay-2">
                     <div class="step-top"><div class="icon-badge"><svg class="ico"><use href="#i-mountain"/></svg></div></div>
-                    <h3>Declividade e relevo</h3>
-                    <p>Declividade nas faixas do Código Florestal, relevo sombreado e alertas DETER do INPE por cima de qualquer imagem.</p>
+                    <h3>Inclinação do terreno</h3>
+                    <p>Mostra onde o terreno é mais inclinado, nas faixas que a lei usa, os morros em relevo e os alertas de desmatamento do INPE por cima da foto.</p>
                 </div>
                 <div class="step-card reveal reveal-delay-3">
                     <div class="step-top"><div class="icon-badge"><svg class="ico"><use href="#i-download"/></svg></div></div>
-                    <h3>Baixe a imagem</h3>
-                    <p>GeoTIFF da imagem que está no mapa, no imóvel, na tela, num desenho ou num arquivo, recortado no contorno se quiser.</p>
+                    <h3>Baixe a foto</h3>
+                    <p>Baixe a foto de satélite da sua terra, já recortada no contorno se quiser, para guardar ou mandar para o seu técnico.</p>
                 </div>
             </div>
         </div>
@@ -455,17 +455,17 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     <section id="mapa" class="contour-bg lp-anchor">
         <div class="container map-section-grid">
             <div>
-                <p class="section-label reveal">Mapa interativo</p>
-                <h2 class="section-title reveal">Plano, relevo ou os dois lado a lado.</h2>
+                <p class="section-label reveal">Mapa</p>
+                <h2 class="section-title reveal">Veja a sua terra de cima ou em 3D, com os morros e as baixadas.</h2>
                 <p class="lead-text reveal">
-                    O mapa abre sem precisar analisar nada: explore a região, desenhe e mude de visão quando quiser. Os dois mapas andam juntos.
+                    O mapa abre direto, sem precisar fazer análise: passeie pela região, marque áreas e troque a visão quando quiser. Os dois mapas se mexem juntos.
                 </p>
                 <ul class="lp-points">
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>2D, 2D + 3D ou só 3D</b>, com a imagem de satélite sobre o relevo.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>Comparação de imagens</b>: duas datas ou dois sensores, um de cada lado.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>Busca</b> por município, número do CAR ou coordenada em grau decimal, GMS ou UTM.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>Desenho</b> de polígono, linha e ponto, com “Analisar esta área” no polígono.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>Tour 3D do SICAR</b> e mapa 2D do CAR para quem prefere outra entrada.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>Plano, 3D ou os dois juntos</b>, com a foto de satélite por cima do relevo.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>Antes e depois</b>: duas datas, uma de cada lado da tela.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>Busca</b> pelo nome da cidade, pelo número do CAR ou pela coordenada do GPS, em qualquer formato.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>Marque no mapa</b> uma área, uma linha ou um ponto, e mande conferir a área marcada.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span><b>Passeio em 3D pelo CAR</b> e mapa do CAR para quem prefere começar por ali.</span></li>
                 </ul>
             </div>
 
@@ -528,17 +528,17 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
 
             <div>
                 <p class="section-label reveal">Relatório e arquivos</p>
-                <h2 class="section-title reveal">Um relatório que o cliente entende.</h2>
+                <h2 class="section-title reveal">Um relatório que qualquer pessoa entende.</h2>
                 <p class="lead-text reveal">
-                    Começa pelo veredito e pelas perguntas que importam, com semáforo, e depois detalha cada base. Serve para crédito rural, compra de terra, regularização e licenciamento.
+                    Começa pela resposta: está tudo certo ou tem algo para olhar. Depois responde às perguntas que importam, com verde, amarelo e vermelho, e explica cada ponto. Serve para pedir crédito no banco, comprar ou vender terra, regularizar o imóvel e tirar licença.
                 </p>
                 <ul class="lp-points">
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>A propriedade em números, Reserva Legal e onde fica, com a coordenada central.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Uso do solo antes e agora: MapBiomas de 2008 comparado ao ano mais recente.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>A propriedade em 3D, item por item do que foi encontrado e o que foi verificado sem ocorrência.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Anexo com os dados declarados no CAR e um glossário dos termos técnicos.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-download"/></svg><span>KML e SHP do imóvel e de cada base; KML de todas as sobreposições, uma pasta colorida por base.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-history"/></svg><span>Toda análise fica no seu histórico, para reabrir o resultado e o relatório quando quiser.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>O tamanho da propriedade, a Reserva Legal e onde a terra fica no mapa.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Como a terra era usada em 2008 e como é usada hoje: lavoura, pasto ou mata.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>A propriedade em 3D, cada coisa encontrada explicada e também o que foi conferido e está limpo.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>O que está declarado no seu CAR e um dicionário com as palavras técnicas.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-download"/></svg><span>Arquivos com o contorno da terra e de cada área encontrada, para abrir no Google Earth ou mandar para o técnico.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-history"/></svg><span>Toda análise fica guardada no seu histórico, para abrir de novo quando quiser.</span></li>
                 </ul>
             </div>
         </div>
@@ -548,15 +548,15 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     <section id="lote" class="contour-bg lp-anchor">
         <div class="container input-grid">
             <div>
-                <p class="section-label reveal">Análise em lote</p>
-                <h2 class="section-title reveal">Dezenas de pontos, um relatório só.</h2>
+                <p class="section-label reveal">Várias áreas de uma vez</p>
+                <h2 class="section-title reveal">Muitos pontos, um relatório só.</h2>
                 <p class="lead-text reveal">
-                    Recebeu uma planilha de localizações em KMZ? Envie os arquivos, veja em qual imóvel do CAR ou parcela do SIGEF cada ponto cai e mande cruzar todos com as bases. O lote roda em segundo plano.
+                    Tem uma lista de fazendas ou de pontos no Google Earth (KMZ)? Envie os arquivos, veja em qual imóvel do CAR ou do INCRA (SIGEF) cada ponto fica e mande conferir todos. A conferência continua sozinha enquanto você faz outra coisa.
                 </p>
                 <ul class="lp-points">
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Vários KMZ/KML de uma vez; pontos sem geometria são recuperados pelo Plus Code do nome.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Lote por CAR (SICAR) ou por parcela (SIGEF), com o andamento na tela.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Relatório do lote: situação de cada imóvel e sobreposições por base, pronto para imprimir.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Vários arquivos do Google Earth de uma vez; se um ponto vier sem localização, a plataforma acha pelo código que está no nome dele.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Confere por CAR ou por parcela do INCRA (SIGEF), mostrando na tela quanto já foi feito.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Relatório da lista toda: a situação de cada imóvel e o que foi encontrado, pronto para imprimir.</span></li>
                 </ul>
             </div>
 
@@ -567,13 +567,13 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                         <span class="lp-batch-file">Vistorias Março 2026.kmz</span>
                         <span class="lp-batch-tag">SICAR</span>
                     </div>
-                    <div class="lp-batch-meta"><b>52</b> CARs &middot; Processando</div>
+                    <div class="lp-batch-meta"><b>52</b> CARs &middot; Conferindo</div>
                     <div class="lp-batch-bar"><span style="width:73%"></span></div>
                     <div class="lp-batch-prog"><span>38 de 52</span><span>73%</span></div>
                 </div>
                 <div class="lp-batch-card lp-batch-sum">
-                    <div class="lp-batch-label">Sobreposições por base</div>
-                    <div class="lp-bar-row"><span>PRODES</span><i style="--w:62%"></i><b>14</b></div>
+                    <div class="lp-batch-label">O que foi encontrado</div>
+                    <div class="lp-bar-row"><span>Desmatamento</span><i style="--w:62%"></i><b>14</b></div>
                     <div class="lp-bar-row"><span>Reserva Legal</span><i style="--w:88%"></i><b>21</b></div>
                     <div class="lp-bar-row"><span>Embargos IBAMA</span><i class="is-terra" style="--w:13%"></i><b>3</b></div>
                     <div class="lp-bar-row"><span>Veredas</span><i style="--w:30%"></i><b>7</b></div>
@@ -588,15 +588,15 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
         <div class="container map-section-grid">
             <div>
                 <p class="section-label reveal">Assistente de IA</p>
-                <h2 class="section-title reveal">Peça a análise conversando.</h2>
+                <h2 class="section-title reveal">Peça a análise como se estivesse conversando.</h2>
                 <p class="lp-dark-text reveal">
-                    Conecte a plataforma ao Claude ou ao ChatGPT. O assistente faz a análise, explica o resultado, monta o relatório, mostra o mapa e entrega os links de KML e SHP, tudo com a sua conta e as bases liberadas para ela.
+                    Ligue a plataforma ao Claude ou ao ChatGPT e escreva o que precisa, do seu jeito. O assistente faz a análise, explica o resultado em palavras simples, monta o relatório, mostra o mapa e manda os arquivos, tudo pela sua conta.
                 </p>
                 <ul class="lp-points lp-points-dark">
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>CAR, coordenadas, parcela do SIGEF ou arquivo anexado na conversa.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Imagem histórica de 2008 ao lado da atual e uso do solo do MapBiomas.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Roteiros prontos: parecer para crédito rural, due diligence de compra, checklist do Código Florestal e resumo para o cliente.</span></li>
-                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Cada análise do assistente entra no seu histórico, como as da tela.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Pode mandar o número do CAR, a coordenada, a parcela do INCRA ou o arquivo direto na conversa.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Mostra a foto de 2008 ao lado da de hoje e como a terra está sendo usada.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Modelos prontos: parecer para o banco, conferência antes de comprar terra, lista do que a lei ambiental pede e um resumo simples do imóvel.</span></li>
+                    <li class="reveal"><svg class="ico"><use href="#i-check"/></svg><span>Tudo o que o assistente analisa fica guardado no seu histórico.</span></li>
                 </ul>
             </div>
 
@@ -604,10 +604,10 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
             <div class="lp-chat reveal reveal-delay-1" aria-hidden="true">
                 <div class="lp-msg lp-msg-user">Analisa o CAR TO-1721000-… e me diz se tem algum problema.</div>
                 <div class="lp-msg lp-msg-bot">
-                    Cruzei o imóvel com as bases. Não há embargo do IBAMA, terra indígena nem área protegida. O PRODES registra <b>3,4 ha</b> de desmatamento depois de 2008, que vale conferir.
+                    Conferi o imóvel. Não tem embargo do IBAMA, terra indígena nem área protegida. O governo registrou <b>3,4 ha</b> de desmatamento depois de 2008, que vale a pena olhar com calma.
                     <div class="lp-chat-files">
                         <span><svg class="ico"><use href="#i-doc"/></svg> Relatório (PDF)</span>
-                        <span><svg class="ico"><use href="#i-download"/></svg> KML das sobreposições</span>
+                        <span><svg class="ico"><use href="#i-download"/></svg> Mapa para o Google Earth</span>
                         <span><svg class="ico"><use href="#i-map"/></svg> Mapa</span>
                     </div>
                 </div>
@@ -622,22 +622,22 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     <section id="para-quem" class="lp-anchor">
         <div class="container">
             <p class="section-label reveal">Para quem é</p>
-            <h2 class="section-title reveal">Feita para quem decide sobre terra no Tocantins.</h2>
+            <h2 class="section-title reveal">Feita para quem cuida e decide sobre terra no Tocantins.</h2>
             <div class="cards-grid lp-audience">
                 <div class="feature-card reveal">
                     <div class="icon-badge"><svg class="ico"><use href="#i-leaf"/></svg></div>
-                    <h3>Consultores e engenheiros</h3>
-                    <p>Diagnóstico ambiental e fundiário antes da vistoria, do CAR ou do licenciamento.</p>
+                    <h3>Produtores e seus técnicos</h3>
+                    <p>Saiba como está a sua terra antes da vistoria, de mexer no CAR ou de pedir licença, e mostre o resultado para o seu técnico.</p>
                 </div>
                 <div class="feature-card reveal reveal-delay-1">
                     <div class="icon-badge"><svg class="ico"><use href="#i-search"/></svg></div>
                     <h3>Compra e venda</h3>
-                    <p>Due diligence rápida: embargos, desmatamento e sobreposições antes de fechar negócio.</p>
+                    <p>Antes de fechar negócio, confira se a terra tem embargo, desmatamento ou outra terra em cima dela.</p>
                 </div>
                 <div class="feature-card reveal reveal-delay-2">
                     <div class="icon-badge"><svg class="ico"><use href="#i-bank"/></svg></div>
                     <h3>Crédito rural</h3>
-                    <p>Parecer objetivo sobre o imóvel, com o mapa e as fontes de cada informação.</p>
+                    <p>Um parecer claro sobre o imóvel para levar ao banco, com o mapa e de onde veio cada informação.</p>
                 </div>
             </div>
         </div>
@@ -652,22 +652,22 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                 <div class="lp-step reveal">
                     <span class="lp-step-n">01</span>
                     <h3>Crie sua conta</h3>
-                    <p>Cadastro rápido e algumas perguntas sobre o seu uso.</p>
+                    <p>Cadastro rápido, com algumas perguntas sobre como você vai usar.</p>
                 </div>
                 <div class="lp-step reveal reveal-delay-1">
                     <span class="lp-step-n">02</span>
                     <h3>Informe a área</h3>
-                    <p>CAR, arquivo, PDF, coordenadas ou um desenho no mapa.</p>
+                    <p>Número do CAR, arquivo, PDF, coordenada do GPS ou marque no mapa.</p>
                 </div>
                 <div class="lp-step reveal reveal-delay-2">
                     <span class="lp-step-n">03</span>
                     <h3>Veja no mapa</h3>
-                    <p>Cada sobreposição com área, atributos e as imagens de satélite.</p>
+                    <p>Tudo o que foi encontrado, com o tamanho de cada área e as fotos de satélite.</p>
                 </div>
                 <div class="lp-step reveal reveal-delay-3">
                     <span class="lp-step-n">04</span>
                     <h3>Leve o resultado</h3>
-                    <p>Relatório para imprimir, KML, SHP e a imagem em GeoTIFF.</p>
+                    <p>Relatório para imprimir e os arquivos para mandar ao seu técnico.</p>
                 </div>
             </div>
         </div>
@@ -681,7 +681,7 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
                 <div>
                     <h2>Aviso legal</h2>
                     <p>
-                        As análises valem para imóveis localizados no estado do Tocantins. Os resultados têm caráter técnico-informativo e devem ser interpretados por profissional habilitado quando usados em processos administrativos, ambientais, fundiários ou jurídicos.
+                        A plataforma funciona só para imóveis no estado do Tocantins. O resultado serve para informar e orientar. Se for usar em algum processo (no banco, em órgão ambiental, no INCRA ou na Justiça), peça para um profissional habilitado conferir.
                     </p>
                 </div>
             </div>
@@ -691,7 +691,7 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     <!-- ===== CTA final ===== -->
     <section class="footer-cta">
         <div class="container">
-            <h2>Pronto para analisar o primeiro imóvel?</h2>
+            <h2>Pronto para conferir a sua terra?</h2>
             <p>Crie sua conta para usar o mapa, as análises e os relatórios. Se já tem conta, é só entrar.</p>
             <div class="cta-area lp-cta-center">
                 {% if user.is_authenticated %}
@@ -711,7 +711,7 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     </section>
 
     <footer class="site-footer">
-        <div class="container">TerraView &copy; {% now "Y" %} &mdash; Análise geoambiental e fundiária para imóveis rurais.</div>
+        <div class="container">TerraView &copy; {% now "Y" %} &mdash; A situação ambiental e da terra do seu imóvel rural, num só mapa.</div>
     </footer>
 
     <script src="{% static 'analysis/js/landing_page.js' %}?v={{ static_version }}"></script>
