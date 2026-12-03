@@ -280,7 +280,7 @@ class SincronizarTests(SimpleTestCase):
 
 class AgendamentoTests(SimpleTestCase):
     def test_migracao_agenda_a_sincronia_de_30_em_30_segundos(self):
-        migracao = importlib.import_module('authentication.migrations.0008_agendar_sincronia_suporte')
+        migracao = importlib.import_module('authentication.migrations.0009_agendar_sincronia_suporte')
         modelos = {'IntervalSchedule': MagicMock(), 'PeriodicTask': MagicMock()}
         modelos['IntervalSchedule'].objects.get_or_create.return_value = ('30s', True)
         apps = Mock(get_model=lambda app, nome: modelos[nome])

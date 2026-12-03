@@ -29,7 +29,7 @@ def desagendar(apps, schema_editor):
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('authentication', '0007_suporte_2m'),
+        ('authentication', '0008_suporte_2m'),
         ('django_celery_beat', '0019_alter_periodictasks_options'),
     ]
 
