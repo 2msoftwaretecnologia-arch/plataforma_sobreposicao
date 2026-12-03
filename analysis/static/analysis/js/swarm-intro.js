@@ -179,8 +179,8 @@
                 return {
                     tx: p.x, ty: p.y, sx: sx, sy: sy,
                     qx: sx + dx / 2 - dy * bend, qy: sy + dy / 2 + dx * bend,
-                    delay: (p.x - g.x0) / g.W * 620 + rand(0, 260),
-                    dur: rand(820, 1200),
+                    delay: (p.x - g.x0) / g.W * 480 + rand(0, 200),
+                    dur: rand(640, 920),
                     color: i % COLORS.length,
                     phase: rand(0, Math.PI * 2),
                     out: Math.atan2(p.y - cy, p.x - cx) + rand(-.5, .5),
@@ -189,7 +189,7 @@
                 };
             });
             var T_ASM = parts.reduce(function (m, p) { return Math.max(m, p.delay + p.dur); }, 0);
-            var T_OUT = T_ASM + 1150, OUT_MS = 700;
+            var T_OUT = T_ASM + 880, OUT_MS = 550;
             var landed = 0, arpeggioDone = false, t0 = performance.now();
 
             setTimeout(function () { over.classList.remove('is-gone'); }, 120);
