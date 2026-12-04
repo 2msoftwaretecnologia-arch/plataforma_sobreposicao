@@ -224,11 +224,15 @@
             var baseWayback = L.tileLayer(BLANK_TILE, { maxZoom: 19, release: '', pane: pane, attribution: 'Imagens &copy; Esri (World Imagery Wayback)' });
             baseWayback.imageryInfo = { kind: 'esri' };
             layers['Histórico (Esri Wayback)'] = baseWayback;
-            pickers.push({
+            var waybackPicker = {
                 layer: baseWayback,
                 template: imagery.wayback_tile_url,
                 param: 'release',
-                label: 'Data da imagem',
+                // A data da lista é a da versão publicada pela Esri, não a da
+                // foto: a lista passa a mostrar só as versões com foto nova no
+                // centro do mapa, com a data da foto na frente (ver
+                // localizeWayback em setupImageryPanel).
+                label: 'Versão do mosaico',
                 listUrl: imagery.wayback_releases_url,
                 // Os tiles da Wayback demoram ~1 s cada (redirecionamento +
                 // servidor lento): a lista de datas é buscada já ao abrir o
@@ -238,11 +242,16 @@
                 prefetch: true,
                 backdrop: opts.noBackdrop ? null : L.tileLayer(esriSatUrl, { maxZoom: 19, maxNativeZoom: 16, zIndex: 0, pane: pane }),
                 parse: function (json) {
-                    return (json.releases || []).map(function (r) {
-                        return { value: String(r.id), text: formatDateBR(r.date), metadataUrl: r.metadata_url };
+                    // Todas as versões; a lista do ponto sai delas.
+                    waybackPicker.releases = (json.releases || []).map(function (r) {
+                        return { value: String(r.id), text: 'Versão de ' + formatDateBR(r.date), date: r.date, metadataUrl: r.metadata_url };
                     });
+                    waybackPicker.groups = null;
+                    waybackPicker.localKey = null;
+                    return waybackPicker.releases;
                 }
-            });
+            };
+            pickers.push(waybackPicker);
         }
 
         // Landsat 8/9 (2013 em diante) gerado na hora pela Esri. O Sentinel-2
@@ -684,6 +693,97 @@
         return attempt(first);
     }
 
+    // Tilemap da Wayback: diz em que versão entrou o tile de um ponto.
+    var WAYBACK_TILEMAP_URL = 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tilemap/';
+    // Zoom em que se compara a foto do ponto. Abaixo de 12 o tile cobre uma
+    // região grande e quase toda versão traz alguma foto nova nele; acima de
+    // 17 as versões antigas não têm tile (a busca pararia na 1ª).
+    var WAYBACK_LOCAL_ZOOM = [12, 17];
+    // Limite de pedidos encadeados por ponto (costumam ser 10 a 20).
+    var WAYBACK_MAX_STEPS = 60;
+
+    // Tile (no zoom da comparação) que contém o ponto; `key` identifica o
+    // ponto no cache da lista.
+    function waybackTile(latlng, zoom) {
+        var z = Math.max(WAYBACK_LOCAL_ZOOM[0], Math.min(WAYBACK_LOCAL_ZOOM[1], Math.round(zoom)));
+        var n = Math.pow(2, z);
+        var lat = latlng.lat * Math.PI / 180;
+        var x = Math.floor((latlng.lng + 180) / 360 * n);
+        var y = Math.floor((1 - Math.log(Math.tan(lat) + 1 / Math.cos(lat)) / Math.PI) / 2 * n);
+        return { z: z, x: x, y: y, key: z + '/' + y + '/' + x };
+    }
+
+    function formatEpochBR(ms) {
+        return new Date(ms).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+    }
+
+    /**
+     * Versões da Wayback em que a foto do ponto mudou, como no app Wayback
+     * da Esri. Parte da mais recente: o tilemap de uma versão diz em que
+     * versão entrou o tile daquele ponto (`select`), e a busca pula direto
+     * para a anterior a ela. Depois, a data da foto de cada uma (metadados)
+     * junta as vizinhas que só reprocessaram a mesma foto.
+     *
+     * `releases`: todas as versões, da mais recente à mais antiga.
+     * `stale()`: true quando o resultado não interessa mais (o mapa mudou).
+     * Resolve em [{ release, from, capture }] (da mais recente à mais antiga):
+     * `release` é a versão em que a foto entrou, `from` a data da versão
+     * mais antiga do grupo e `capture` a data da foto (null se a Esri não
+     * informa); ou null se a busca foi abandonada ou falhou.
+     */
+    function waybackLocalChanges(releases, latlng, zoom, stale) {
+        var tile = waybackTile(latlng, zoom);
+        var index = {};
+        releases.forEach(function (r, i) { index[r.value] = i; });
+        var changes = [], metas = [];
+
+        // A data da foto de cada versão achada é pedida já, junto da busca.
+        function capture(r) {
+            if (!r.metadataUrl) return Promise.resolve(null);
+            return queryEsriMetadata(r.metadataUrl, latlng, tile.z).catch(function () { return null; });
+        }
+
+        function step(i) {
+            if (i >= releases.length || changes.length >= WAYBACK_MAX_STEPS || stale()) return Promise.resolve();
+            return fetch(WAYBACK_TILEMAP_URL + releases[i].value + '/' + tile.z + '/' + tile.y + '/' + tile.x)
+                .then(function (r) {
+                    if (!r.ok) throw new Error('tilemap ' + r.status);
+                    return r.json();
+                })
+                .then(function (j) {
+                    // Sem tile: daqui para trás a Esri não tinha foto do ponto.
+                    if (!j.data || !j.data[0]) return;
+                    var k = j.select && j.select.length ? index[String(j.select[0])] : i;
+                    if (k === undefined || k < i) k = i;
+                    changes.push(releases[k]);
+                    metas.push(capture(releases[k]));
+                    return step(k + 1);
+                });
+        }
+
+        return step(0).then(function () {
+            if (stale() || !changes.length) return null;
+            return Promise.all(metas).then(function (metas) {
+                if (stale()) return null;
+                var groups = [];
+                changes.forEach(function (r, i) {
+                    var a = metas[i];
+                    var capture = a && a.SRC_DATE2 ? formatEpochBR(a.SRC_DATE2) : null;
+                    var last = groups[groups.length - 1];
+                    if (last && capture && last.capture === capture) {
+                        last.from = r.date;
+                        return;
+                    }
+                    groups.push({ release: r, from: r.date, capture: capture });
+                });
+                return groups;
+            });
+        }, function (err) {
+            if (global.console) console.warn('[imagens] versões da Wayback no ponto', err);
+            return null;
+        });
+    }
+
     /**
      * Cenas Landsat no ponto (todas as datas; algumas centenas). Servem para
      * os anos do seletor e para achar a cena visível: o mosaico usa a de
@@ -706,10 +806,13 @@
         return String(new Date(scene.AcquisitionDate).getUTCFullYear());
     }
 
-    function esriInfoLines(a) {
+    // A data da foto vem primeiro e em destaque: é ela que vale para laudo
+    // e CAR. A da versão é só quando a Esri publicou o mosaico.
+    function esriInfoLines(a, release, latest) {
         var lines = [];
+        if (a.SRC_DATE2) lines.push({ text: 'Data da foto: ' + formatEpochBR(a.SRC_DATE2), strong: true });
+        if (release) lines.push('Versão do mosaico: ' + formatDateBR(release.date) + (latest ? ' (a mais recente)' : ''));
         if (a.SRC_RES) lines.push('Resolução: ' + formatMeters(a.SRC_RES));
-        if (a.SRC_DATE2) lines.push('Captura: ' + new Date(a.SRC_DATE2).toLocaleDateString('pt-BR', { timeZone: 'UTC' }));
         var fonte = [a.SRC_DESC, a.NICE_DESC].filter(Boolean).join(' · ');
         if (fonte) lines.push('Fonte: ' + fonte);
         if (a.SRC_ACC) lines.push('Precisão posicional: ±' + formatMeters(a.SRC_ACC));
@@ -992,7 +1095,7 @@
         var activeBase = opts.initial || baseLayersInfo.defaultLayer;
         var infoSeq = 0, infoTimer = null;
 
-        var container, labelEl, selectEl, subLabelEl, subSelectEl, enhanceEl, enhanceInput, statusEl, infoEl;
+        var container, labelEl, selectEl, listHintEl, subLabelEl, subSelectEl, enhanceEl, enhanceInput, statusEl, infoEl;
         var periodLabelEl, periodRowEl, periodSelectEl, periodPrevBtn, periodNextBtn, periodFilled = null;
         var previewEl, previewImg, previewCaption, prepareBtn, prepareHint;
         // Galeria de cenas (ver buildGallery), montada junto com o painel.
@@ -1026,6 +1129,9 @@
             periodNextBtn.addEventListener('click', function () { stepPeriod(-1); });
             labelEl = L.DomUtil.create('label', 'imagery-picker-label', container);
             selectEl = L.DomUtil.create('select', 'imagery-picker-select', container);
+            // Nota sob a lista (Wayback: quantas versões têm foto nova no ponto).
+            listHintEl = L.DomUtil.create('div', 'imagery-picker-hint', container);
+            listHintEl.style.display = 'none';
             buildGallery();
             // Segundo seletor (ex.: ano do Landsat), só nas fontes com `secondary`.
             subLabelEl = L.DomUtil.create('label', 'imagery-picker-label', container);
@@ -1434,10 +1540,12 @@
                 lines = lines.slice(0, -1).concat('Realce ligado: contraste, interpolação e nitidez (sem criar detalhes).', lines.slice(-1));
             }
             infoEl.innerHTML = '';
+            // Linha em destaque: { text, strong: true } (data da foto da Esri).
             lines.forEach(function (text, i) {
                 var line = document.createElement('div');
-                line.textContent = text;
+                line.textContent = typeof text === 'object' ? text.text : text;
                 if (i === lines.length - 1) line.className = 'imagery-picker-zoom';
+                else if (text.strong) line.className = 'imagery-picker-highlight';
                 infoEl.appendChild(line);
             });
         }
@@ -1614,23 +1722,102 @@
             }
 
             // Esri: a imagem atual é a da versão mais recente da Wayback.
-            var release = activeBase === baseLayersInfo.defaultLayer
-                ? (wayback && wayback.options && wayback.options[0])
-                : selectedOption(current);
+            var releases = wayback && wayback.releases;
+            // Só duas camadas chegam aqui: a Esri atual (sem seletor) e a Wayback.
+            var latest = !wayback || current !== wayback;
+            var release = latest ? (releases && releases[0]) : waybackRelease(wayback, wayback.selected);
+            if (!latest && releases) localizeWayback(wayback);
             if (!release || !release.metadataUrl) {
                 // Lista de datas ainda chegando: load() chama refreshInfo depois.
-                setInfo(wayback && wayback.options ? ['Resolução não disponível.', zoomLine()] : ['Consultando resolução…', zoomLine()]);
+                setInfo(releases ? ['Resolução não disponível.', zoomLine()] : ['Consultando resolução…', zoomLine()]);
                 return;
             }
             setInfo(['Consultando resolução…', zoomLine()]);
             queryEsriMetadata(release.metadataUrl, map.getCenter(), map.getZoom())
                 .then(function (a) {
                     if (seq !== infoSeq) return;
-                    setInfo(a ? esriInfoLines(a).concat(zoomLine(a.SRC_RES)) : ['Sem metadados para este ponto.', zoomLine()]);
+                    setInfo(a ? esriInfoLines(a, release, latest || release === releases[0]).concat(zoomLine(a.SRC_RES))
+                        : ['Sem metadados para este ponto.', zoomLine()]);
                 })
                 .catch(function () {
                     if (seq === infoSeq) setInfo(['Metadados da Esri indisponíveis.', zoomLine()]);
                 });
+        }
+
+        // ------------------------------------------------------------------
+        // Wayback: a lista mostra só as versões em que a foto do centro do
+        // mapa mudou (waybackLocalChanges), com a data da foto na frente. A
+        // versão escolhida não muda quando a lista se refaz: em outro ponto
+        // da tela ela pode ter foto diferente da versão que a representa.
+        // ------------------------------------------------------------------
+        function waybackRelease(picker, value) {
+            return (picker.releases || []).find(function (r) { return r.value === value; }) || null;
+        }
+
+        function localizeWayback(picker) {
+            var tile = waybackTile(map.getCenter(), map.getZoom());
+            if (picker.localKey === tile.key) return;
+            picker.localKey = tile.key;
+            picker.localCache = picker.localCache || {};
+            if (tile.key in picker.localCache) {
+                setWaybackGroups(picker, picker.localCache[tile.key]);
+                return;
+            }
+            var seq = picker.localSeq = (picker.localSeq || 0) + 1;
+            picker.status = 'Buscando as fotos deste ponto…';
+            if (current === picker) setStatus(picker.status);
+            waybackLocalChanges(picker.releases, map.getCenter(), map.getZoom(), function () {
+                return seq !== picker.localSeq || picker.localKey !== tile.key;
+            }).then(function (groups) {
+                if (seq !== picker.localSeq || picker.localKey !== tile.key) return;
+                // Falhou: fica a lista completa (e tenta de novo ao voltar aqui).
+                if (groups) picker.localCache[tile.key] = groups;
+                picker.status = '';
+                setWaybackGroups(picker, groups);
+            });
+        }
+
+        function setWaybackGroups(picker, groups) {
+            picker.groups = groups;
+            picker.options = waybackOptions(picker);
+            if (current !== picker) return;
+            fillSelect(picker);
+            fillListHint(picker);
+            setStatus(picker.status);
+        }
+
+        // Uma opção por foto. A do grupo que contém a versão escolhida leva o
+        // valor e a data dela, para o seletor continuar mostrando a escolha.
+        function waybackOptions(picker) {
+            var groups = picker.groups;
+            if (!groups || !groups.length) return picker.releases;
+            var chosen = waybackRelease(picker, picker.selected);
+            var holder = chosen && groups.find(function (g) { return g.from <= chosen.date; });
+            var options = groups.map(function (g) {
+                var r = g === holder ? chosen : g.release;
+                var version = formatDateBR(r.date);
+                return {
+                    value: r.value,
+                    text: g.capture ? 'Imagem de ' + g.capture + ' (versão de ' + version + ')'
+                        : 'Versão de ' + version + ' (data da foto não informada)',
+                    date: r.date,
+                    metadataUrl: r.metadataUrl
+                };
+            });
+            if (chosen && !holder) {
+                options.push({ value: chosen.value, text: 'Versão de ' + formatDateBR(chosen.date) + ' (sem foto deste ponto)',
+                    date: chosen.date, metadataUrl: chosen.metadataUrl });
+            }
+            return options;
+        }
+
+        function fillListHint(picker) {
+            var groups = picker && picker.groups;
+            var on = !!(groups && groups.length && picker.releases);
+            listHintEl.style.display = on ? '' : 'none';
+            if (!on) return;
+            listHintEl.textContent = (groups.length === 1 ? '1 foto' : groups.length + ' fotos diferentes') +
+                ' neste ponto, em ' + picker.releases.length + ' versões do mosaico. A lista acompanha o centro do mapa.';
         }
 
         // Anos com cena no centro do mapa, do mais recente ao mais antigo. O
@@ -1740,6 +1927,7 @@
             } else {
                 labelEl.textContent = 'Detalhes da imagem';
                 selectEl.style.display = 'none';
+                fillListHint(null);
                 fillPeriod(null);
                 fillSecondary(null);
                 fillEnhance(null);
@@ -1771,6 +1959,7 @@
             current = picker;
             container.style.display = '';
             labelEl.textContent = picker.label;
+            fillListHint(picker);
             fillPeriod(picker);
             fillSecondary(picker);
             fillEnhance(picker);

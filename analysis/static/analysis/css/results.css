@@ -1700,6 +1700,12 @@ body { background: var(--cream-50); color: var(--ink-900); }
 
 .imagery-picker-info:empty { display: none; }
 
+/* Data da foto da Esri: é ela que vale para laudo e CAR, não a da versão. */
+.imagery-picker-highlight {
+  font-weight: 700;
+  color: var(--green-900);
+}
+
 .imagery-picker-zoom {
   margin-top: 4px;
   padding-top: 6px;

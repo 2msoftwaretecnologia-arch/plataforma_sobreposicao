@@ -490,7 +490,8 @@
             list.push({
                 key: 'wayback', name: 'Esri Wayback', group: 'Esri World Imagery', text: 'Esri · histórico (escolha a data)',
                 note: 'Imagem histórica da Esri',
-                label: 'Data da imagem', backdrop: true, maxzoom: ESRI_MAX_ZOOM,
+                // Data em que a Esri publicou a versão, não a da foto.
+                label: 'Versão do mosaico', backdrop: true, maxzoom: ESRI_MAX_ZOOM,
                 attribution: 'Imagens &copy; Esri (World Imagery Wayback)',
                 load: function () {
                     return getJson(absoluteUrl(im.wayback_releases_url)).then(function (j) {
