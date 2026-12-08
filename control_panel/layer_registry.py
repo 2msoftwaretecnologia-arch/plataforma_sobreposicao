@@ -58,6 +58,18 @@ from deforestation_fires.models import DeforestationMapbiomas, Embargoes, Prodes
 from deforestation_fires.tasks.deforestation_mapbiomas_importer import DeforestationMapbiomasImporter
 from deforestation_fires.tasks.embargoe_importer import EmbargoesImporter
 from deforestation_fires.tasks.prodes_importer import ProdesImporter
+from deforestation_fires.models import (
+    MptoAuthorizedDeforestation,
+    MptoRealTimeAlert,
+    MptoDeforestationClassification,
+    MptoPropertyAlertHistory,
+)
+from deforestation_fires.tasks.mpto_importers import (
+    MptoAuthorizedDeforestationImporter,
+    MptoRealTimeAlertImporter,
+    MptoDeforestationClassificationImporter,
+    MptoPropertyAlertHistoryImporter,
+)
 
 from seplan.models import Highways, Ipuca
 from seplan.tasks.Highways_importer import HighwaysImporter
@@ -89,6 +101,10 @@ LAYER_REGISTRY = {
     "DeforestationMapbiomas": {"model": DeforestationMapbiomas, "importer": DeforestationMapbiomasImporter},
     "Embargoes": {"model": Embargoes, "importer": EmbargoesImporter},
     "Prodes": {"model": Prodes, "importer": ProdesImporter},
+    "MptoAuthorizedDeforestation": {"model": MptoAuthorizedDeforestation, "importer": MptoAuthorizedDeforestationImporter},
+    "MptoRealTimeAlert": {"model": MptoRealTimeAlert, "importer": MptoRealTimeAlertImporter},
+    "MptoDeforestationClassification": {"model": MptoDeforestationClassification, "importer": MptoDeforestationClassificationImporter},
+    "MptoPropertyAlertHistory": {"model": MptoPropertyAlertHistory, "importer": MptoPropertyAlertHistoryImporter},
     "Highways": {"model": Highways, "importer": HighwaysImporter},
     "Ipuca": {"model": Ipuca, "importer": IpucaImporter},
 }

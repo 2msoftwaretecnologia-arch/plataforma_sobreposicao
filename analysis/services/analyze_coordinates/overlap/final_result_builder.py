@@ -237,6 +237,10 @@ class FinalResultBuilder:
             "Embargoes": "Base de Embargos do IBAMA",
             "Ipuca": "Base de Dados IPUCA",
             "Prodes": "Base de Dados Prodes",
+            "MptoAuthorizedDeforestation": "Base de Autorizações de Desmatamento do Naturatins (MPTO)",
+            "MptoRealTimeAlert": "Base de Alertas de Desmatamento em Tempo Real (MPTO)",
+            "MptoDeforestationClassification": "Base de Desmatamento Legal e Ilegal por Imóvel (MPTO)",
+            "MptoPropertyAlertHistory": "Base de Histórico de Alertas por Imóvel (MPTO)",
             "Highways": "Base de Dados de Rodovias",
         }
         return mapping.get(layer.__name__, layer.__name__)
@@ -268,6 +272,10 @@ class FinalResultBuilder:
             "Embargoes": "#FF5722",
             "Ipuca": "#673AB7",
             "Prodes": "#D84315",
+            "MptoAuthorizedDeforestation": "#2E7D32",
+            "MptoRealTimeAlert": "#B71C1C",
+            "MptoDeforestationClassification": "#AD1457",
+            "MptoPropertyAlertHistory": "#E65100",
             "Highways": "#9E9E9E",
         }
         return mapping.get(layer.__name__, "#9E9E9E")

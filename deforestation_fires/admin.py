@@ -77,3 +77,41 @@ class ProdesAdmin(LeafletGeoAdmin):
         )
     
 admin.site.register(Prodes, ProdesAdmin)
+
+# --- Painel de Desmatamento do MPTO (bases vindas da API do ArcGIS) ---
+from .models import (  # noqa: E402
+    MptoAuthorizedDeforestation,
+    MptoDeforestationClassification,
+    MptoPropertyAlertHistory,
+    MptoRealTimeAlert,
+)
+
+
+@admin.register(MptoAuthorizedDeforestation)
+class MptoAuthorizedDeforestationAdmin(LeafletGeoAdmin):
+    list_display = ('aef_number', 'property_name', 'holder_name', 'municipality', 'year', 'authorized_area_ha')
+    search_fields = ('aef_number', 'property_name', 'holder_name', 'car_number', 'process_number')
+    list_filter = ('year',)
+    readonly_fields = ('area_m2', 'area_ha')
+
+
+@admin.register(MptoRealTimeAlert)
+class MptoRealTimeAlertAdmin(LeafletGeoAdmin):
+    list_display = ('alert_id', 'alert_type', 'municipality', 'image_after_date', 'alert_area_ha')
+    search_fields = ('alert_id', 'municipality')
+    readonly_fields = ('area_m2', 'area_ha')
+
+
+@admin.register(MptoDeforestationClassification)
+class MptoDeforestationClassificationAdmin(LeafletGeoAdmin):
+    list_display = ('property_name', 'car_number', 'municipality', 'period', 'category', 'legal_ha', 'illegal_ha')
+    search_fields = ('property_name', 'car_number', 'federal_car')
+    list_filter = ('period', 'category')
+    readonly_fields = ('area_m2', 'area_ha')
+
+
+@admin.register(MptoPropertyAlertHistory)
+class MptoPropertyAlertHistoryAdmin(LeafletGeoAdmin):
+    list_display = ('property_name', 'car_number', 'municipality', 'alert_count', 'total_alert_ha')
+    search_fields = ('property_name', 'car_number', 'federal_car')
+    readonly_fields = ('area_m2', 'area_ha')

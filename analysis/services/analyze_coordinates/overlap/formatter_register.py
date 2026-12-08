@@ -37,6 +37,18 @@ from deforestation_fires.models import DeforestationMapbiomas, Embargoes, Prodes
 from deforestation_fires.services.formatter.deforestation_mabBiomas_formatter import DeforestationMapbiomasFormatter
 from deforestation_fires.services.formatter.embargoe_formatter import EmbargoeFormatter
 from deforestation_fires.services.formatter.prodes_formatter import ProdesFormatter
+from deforestation_fires.models import (
+    MptoAuthorizedDeforestation,
+    MptoRealTimeAlert,
+    MptoDeforestationClassification,
+    MptoPropertyAlertHistory,
+)
+from deforestation_fires.services.formatter.mpto_formatters import (
+    MptoAuthorizedDeforestationFormatter,
+    MptoRealTimeAlertFormatter,
+    MptoDeforestationClassificationFormatter,
+    MptoPropertyAlertHistoryFormatter,
+)
 from seplan.models import Ipuca, Highways
 from seplan.services.formatter.ipuca import IpucaFormatter
 from seplan.services.formatter.Highways import HighwaysFormatter
@@ -100,6 +112,10 @@ class FormatterRegister:
             DeforestationMapbiomas: DeforestationMapbiomasFormatter(),
             Embargoes: EmbargoeFormatter(),
             Prodes: ProdesFormatter(),
+            MptoAuthorizedDeforestation: MptoAuthorizedDeforestationFormatter(),
+            MptoRealTimeAlert: MptoRealTimeAlertFormatter(),
+            MptoDeforestationClassification: MptoDeforestationClassificationFormatter(),
+            MptoPropertyAlertHistory: MptoPropertyAlertHistoryFormatter(),
             Ipuca: IpucaFormatter(),
             Highways: HighwaysFormatter(),
         }

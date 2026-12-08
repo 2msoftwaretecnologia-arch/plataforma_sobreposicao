@@ -252,7 +252,8 @@ def _get_base_cfg(modelo):
 
 
 def _file_info(file_mgmt, field_name):
-    file_field = getattr(file_mgmt, field_name, None) if file_mgmt else None
+    # Bases só de API (ex.: as do MPTO) não têm campo de arquivo.
+    file_field = getattr(file_mgmt, field_name, None) if file_mgmt and field_name else None
     if not file_field:
         return None, None
     try:
@@ -321,6 +322,10 @@ def _voltar_para_base(modelo):
 def base_upload_view(request, modelo):
     base_cfg = _get_base_cfg(modelo)
 
+    if not base_cfg.get('arquivo_upload'):
+        messages.error(request, "Esta base vem de API e não recebe arquivo.")
+        return _voltar_para_base(modelo)
+
     arquivo = request.FILES.get('arquivo')
     if not arquivo:
         messages.error(request, "Nenhum arquivo selecionado.")
@@ -379,7 +384,7 @@ def base_excluir_view(request, modelo):
     reset_db(model_cls)
 
     file_mgmt = utils.get_file_management()
-    if file_mgmt and getattr(file_mgmt, base_cfg['arquivo_upload']):
+    if file_mgmt and base_cfg.get('arquivo_upload') and getattr(file_mgmt, base_cfg['arquivo_upload']):
         setattr(file_mgmt, base_cfg['arquivo_upload'], None)
         file_mgmt.save()
 

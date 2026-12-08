@@ -323,9 +323,10 @@ Bases fundiárias/governamentais.
 
 ### `deforestation_fires/`
 
-Bases de desmatamento, embargos e PRODES.
+Bases de desmatamento, embargos, PRODES e as do Painel de Monitoramento do Desmatamento no Tocantins do MPTO (https://storymaps.arcgis.com/stories/ca3768747cdc4274bade5ed9179bed0d).
 
-- `models.py`: modelos `DeforestationMapbiomas`, `Embargoes` e `Prodes`.
+- `models.py`: modelos `DeforestationMapbiomas`, `Embargoes`, `Prodes` e os do MPTO: `MptoAuthorizedDeforestation` (AEF do Naturatins), `MptoRealTimeAlert` (alertas em tempo real), `MptoDeforestationClassification` (desmatamento legal/ilegal por imóvel) e `MptoPropertyAlertHistory` (alertas por imóvel desde 2019).
+- `tasks/mpto_importers.py`: importadores das bases do MPTO, direto da API pública do ArcGIS Online (`kernel/service/arcgis.py`); reprocessados toda terça pelo Celery Beat (migração `0013`).
 - `constants.py`: constantes do domínio.
 - `utils.py`: monta URL relacionada ao MapBiomas.
 - `admin.py`: registros no admin.

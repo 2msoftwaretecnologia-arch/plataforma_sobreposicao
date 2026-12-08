@@ -34,6 +34,32 @@ LOCALIZACAO_LARGURA = 200
 # Ordem importa: o primeiro trecho contido no nome da base vence
 # (ex.: "CAR Estadual" precisa vir antes de "CAR").
 _BASE_GUIDE = (
+    # Bases do Painel de Desmatamento do MPTO: nomes próprios, vêm antes de
+    # tudo para nenhum trecho genérico (ex.: "CAR") pegá-las.
+    (('Alertas de Desmatamento em Tempo Real',), {
+        'titulo': 'Alertas de desmatamento em tempo real (MPTO)',
+        'o_que_e': 'Avisos semanais de corte raso da vegetação, detectados por satélite (Brasil MAIS) e acompanhados pelo Ministério Público do Tocantins.',
+        'se_encontrado': 'Houve corte da vegetação dentro da propriedade recentemente. Sem autorização do órgão ambiental, o Ministério Público pode tratar o caso como desmatamento ilegal.',
+        'nivel': ALERTA,
+    }),
+    (('Desmatamento Legal e Ilegal',), {
+        'titulo': 'Desmatamento legal e ilegal por imóvel (MPTO)',
+        'o_que_e': 'Imóveis do CAR com alerta de desmatamento que o Ministério Público do Tocantins conferiu com as autorizações do Naturatins e classificou como autorizado ou ilegal.',
+        'se_encontrado': 'A área coincide com um imóvel avaliado pelo Ministério Público. Confira a classificação: "Ilegal" quer dizer que o desmatamento não tinha autorização; "Autorizado e Deslocado", que houve autorização, mas o corte foi feito fora da área autorizada.',
+        'nivel': ATENCAO,
+    }),
+    (('Histórico de Alertas por Imóvel',), {
+        'titulo': 'Histórico de alertas por imóvel (MPTO)',
+        'o_que_e': 'Imóveis do CAR que tiveram alertas de desmatamento desde 2019, com a área somada por ano, segundo o Ministério Público do Tocantins.',
+        'se_encontrado': 'A área coincide com um imóvel que já teve alertas de desmatamento. Vale conferir se cada abertura tinha autorização do órgão ambiental.',
+        'nivel': ATENCAO,
+    }),
+    (('Autorizações de Desmatamento',), {
+        'titulo': 'Autorizações de desmatamento do Naturatins',
+        'o_que_e': 'Áreas com Autorização de Exploração Florestal (AEF) emitida pelo Naturatins, mapeadas pelo Ministério Público do Tocantins.',
+        'se_encontrado': 'Existe autorização de desmatamento para parte da área. Desmatamento dentro dessa área e dentro da validade da autorização é regular.',
+        'nivel': INFO,
+    }),
     (('Embargos', 'Embargoes'), {
         'titulo': 'Embargos do IBAMA',
         'o_que_e': 'Áreas que o IBAMA proibiu de usar por causa de uma infração ambiental, como desmatar sem autorização.',
@@ -407,12 +433,12 @@ def build_checklist(bases, rl, demonstrativo, recibo, uso_solo=None, limite=TOLE
             'Não há embargo do IBAMA registrado dentro da área.',
         ),
         _overlap_check(
-            _find_bases(bases, 'Mapbiomas', 'MapBiomas'),
+            _find_bases(bases, 'Mapbiomas', 'MapBiomas', 'Alertas de Desmatamento em Tempo Real'),
             'Há alerta de desmatamento recente?', ALERTA, 'Sim',
             'Imagens de satélite mostraram retirada de vegetação nativa. '
             'É preciso confirmar se havia autorização do órgão ambiental.',
             'Nenhum alerta de desmatamento recente foi encontrado dentro da área.',
-            nomes='detection_year',
+            nomes=('detection_year', 'ano_alerta'),
         ),
         _overlap_check(
             _find_bases(bases, 'Prodes'),
