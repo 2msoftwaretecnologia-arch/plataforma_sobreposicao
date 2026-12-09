@@ -1030,7 +1030,7 @@ class LandUseComparisonTests(SimpleTestCase):
         data = {'resultado': {'alvo_geojson': json.dumps(self.GJ), 'tamanho_area': 100.0, 'resultados_por_base': []}}
         with patch.object(rt, '_warp_window', side_effect=self._fake_years((3, 4), (3, 15))):
             ctx = report_service.build_report_context(data)
-        check = next(c for c in ctx['checklist'] if '2008' in c['pergunta'])
+        check = next(c for c in ctx['checklist'] if 'vegetação nativa' in c['pergunta'])
         self.assertEqual(check['status'], 'atencao')
         html = render_to_string('analysis/report_print.html', ctx)
         self.assertIn('map-uso-mudancas', html)

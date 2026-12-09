@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/landing_page.css' %}?v=20261130b">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/results.css' %}?v=20261204">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/map_3d_view.css' %}">
-    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/results_workspace.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/results_workspace.css' %}?v=20261209">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link href='https://unpkg.com/leaflet-fullscreen@1.0.2/dist/leaflet.fullscreen.css' rel='stylesheet' />
 </head>
@@ -368,7 +368,7 @@
     {% endif %}
     {# Layout (lista/mapa) e lista de sobreposições: antes do mapa, para o #}
     {# mapa já nascer com a altura certa. #}
-    <script src="{% static 'analysis/js/results_overlaps.js' %}"></script>
+    <script src="{% static 'analysis/js/results_overlaps.js' %}?v=20261209"></script>
     {% if map_items %}
     <script>
         const items = JSON.parse(

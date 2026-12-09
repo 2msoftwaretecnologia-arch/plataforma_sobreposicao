@@ -3,7 +3,8 @@
     <thead>
         <tr>
             <th>Classificação</th>
-            <th>Ano</th>
+            <th>Ano PRODES</th>
+            <th>Marco de 22/07/2008</th>
             <th>Satélite</th>
             <th>Data da imagem</th>
             <th class="num">Área desmatada</th>
@@ -14,12 +15,13 @@
         <tr>
             <td>{{ item.identificacao|default:"-"|lower|capfirst }}</td>
             <td>{{ item.ano|default:"-" }}</td>
+            <td>{% if item|prodes_item_pos_marco %}<strong>Depois — importa</strong>{% else %}Antes — área consolidada{% endif %}</td>
             <td>{{ item.satelite|default:"-" }}</td>
             <td>{{ item.data_da_imagem|default:"-" }}</td>
             <td class="num">{{ item.area|ha }}</td>
         </tr>
         {% empty %}
-        <tr><td colspan="5">Nenhum registro encontrado.</td></tr>
+        <tr><td colspan="6">Nenhum registro encontrado.</td></tr>
         {% endfor %}
     </tbody>
 </table>

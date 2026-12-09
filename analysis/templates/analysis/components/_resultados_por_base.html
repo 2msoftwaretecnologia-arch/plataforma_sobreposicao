@@ -49,6 +49,9 @@
                             <span>{{ n }} ite{{ n|pluralize:"m,ns" }}</span>
                             <span>{{ base.total_area|ha }}</span>
                             {% if p %}<span class="ov-base__pct">{{ p|pct }} do imóvel</span>{% endif %}
+                            {% if "prodes" in base.nome_base|lower %}{% with pr=base|prodes_resumo %}
+                            <span class="ov-base__prodes{% if pr.depois.quantidade %} ov-base__prodes--sim{% endif %}">{% if pr.depois.quantidade %}{{ pr.depois.quantidade }} depois de {{ pr.marco }}{% else %}todos antes de {{ pr.marco }}{% endif %}</span>
+                            {% endwith %}{% endif %}
                         </span>
                         {% if p %}
                         <span class="ov-bar" aria-hidden="true"><i style="width: {% localize off %}{{ p }}{% endlocalize %}%"></i></span>
@@ -89,8 +92,12 @@
                         </details>
                     </div>
 
+                    {% if "prodes" in base.nome_base|lower %}
+                        {% include "analysis/components/base/_aviso_prodes.html" with pr=base|prodes_resumo %}
+                    {% endif %}
+
                     <div class="ov-items">
-                        {% for area in base.areas_encontradas %}
+                        {% for area in base|itens_da_base %}
                             {# --- APAs / Domínios legais / Unidades #}
                             {% if area.unidade or area.dominios or area.classe or area.fundo_legal %}
                                 {% include "analysis/components/base/_area_item_apas.html" %}

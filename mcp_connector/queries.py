@@ -53,6 +53,7 @@ from analysis.validators import validate_car_number
 from car_system.models import SicarRecord
 from control_panel.access_service import denied_layers, filter_result, require_layer
 from control_panel.bases_config import BASES_CONFIG
+from deforestation_fires.services.prodes import base_prodes_sem_relevantes, prodes_pos_marco, separar_prodes
 from control_panel.layer_updates import latest_layer_update, layer_update_dates
 from doc_extractor.services.parsers.constants import TypeDocument
 from doc_extractor.services.parsers.context.extract_data_context import DocumentDataContext
@@ -188,6 +189,17 @@ def _require_result(historico, data):
 # Resumo de uma análise
 # ---------------------------------------------------------------------------
 
+def _is_prodes(nome):
+    return 'prodes' in (nome or '').lower()
+
+
+def _nivel_base(base):
+    """Nível da base; PRODES só com desmatamento anterior a 22/07/2008 é informativo."""
+    if base_prodes_sem_relevantes(base):
+        return 'info'
+    return base_guide(base.get('nome_base') or '')['nivel']
+
+
 def analysis_summary(historico, data):
     """Resumo compacto do resultado, ordenado do mais grave para o informativo.
 
@@ -204,6 +216,10 @@ def analysis_summary(historico, data):
         if not reais:
             sem_sobreposicao.append(nome)
             continue
+        prodes = _is_prodes(nome)
+        if prodes:
+            # Depois de 22/07/2008 primeiro: é o que importa.
+            reais = [i for grupo in separar_prodes(reais) for i in grupo]
         total = sum(_num(item.get('area')) or 0 for item in reais)
         itens = []
         for item in reais[:MAX_SUMMARY_ITEMS]:
@@ -211,10 +227,12 @@ def analysis_summary(historico, data):
             entry = {'descricao': item.get('item_info') or '', 'area_ha': area}
             if (area or 0) < limite:
                 entry['residual'] = True
+            if prodes:
+                entry['depois_do_marco_2008'] = prodes_pos_marco(item)
             itens.append(entry)
         entry = {
             'base': nome,
-            'nivel': base_guide(nome)['nivel'],
+            'nivel': _nivel_base(base),
             'quantidade': len(reais),
             'area_ha': round(total, 4),
             'percentual_do_imovel': round(min(total / tamanho * 100, 100), 2) if tamanho else None,
@@ -681,17 +699,22 @@ def analysis_details(user, analise_id, base=None):
     nome = found.get('nome_base') or ''
     guia = base_guide(nome)
     areas = found.get('areas_encontradas') or []
+    prodes = _is_prodes(nome)
+    if prodes:
+        areas = [i for grupo in separar_prodes(areas) for i in grupo]
     itens = []
     for item in areas[:MAX_DETAIL_ITEMS]:
         entry = {'descricao': item.get('item_info') or '', 'area_ha': _num(item.get('area'))}
         if _is_neutral(item):
             entry['fora_de_unidade'] = True
+        if prodes:
+            entry['depois_do_marco_2008'] = prodes_pos_marco(item)
         entry['atributos'] = item_attributes(item)
         itens.append(entry)
     result = {
         'analise_id': historico.pk,
         'base': nome,
-        'nivel': guia['nivel'],
+        'nivel': _nivel_base(found),
         'o_que_e': guia['o_que_e'] or None,
         'o_que_significa_se_encontrado': guia['se_encontrado'] or None,
         'quantidade': len(areas),

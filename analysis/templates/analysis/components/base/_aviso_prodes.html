@@ -1,0 +1,19 @@
+{% load report_extras %}
+{# Diz, antes da lista, quais desmatamentos do PRODES pesam na análise. #}
+{# O critério fica em deforestation_fires/services/prodes.py. #}
+{% with n=pr.depois.quantidade m=pr.antes.quantidade %}
+{% if n %}
+<div class="ov-aviso ov-aviso--sim" role="note">
+    <strong>{{ n }} desmatamento{{ n|pluralize }} depois de {{ pr.marco }} ({{ pr.depois.area|ha }}{% if pr.depois.anos %} · PRODES {{ pr.depois.anos|join:", " }}{% endif %}): {{ n|pluralize:"é este que importa,são estes que importam" }}.</strong>
+    Sem autorização do órgão ambiental, a área aberta pode ter de ser recuperada.
+    {% if m %}
+    {% if m == 1 %}O outro registro ({{ pr.antes.area|ha }}) é anterior{% else %}Os outros {{ m }} registros ({{ pr.antes.area|ha }}) são anteriores{% endif %} ao marco do Código Florestal e {{ m|pluralize:"fica,ficam" }} no fim da lista só como histórico.
+    {% endif %}
+</div>
+{% else %}
+<div class="ov-aviso" role="note">
+    <strong>Nenhum desmatamento depois de {{ pr.marco }}.</strong>
+    {% if m == 1 %}O registro encontrado é anterior{% else %}Os {{ m }} registros encontrados são anteriores{% endif %} ao marco do Código Florestal{% if pr.antes.anos %} (PRODES {{ pr.antes.anos|join:", " }}){% endif %}: contam como área rural consolidada, que tem tratamento mais brando na lei. {{ m|pluralize:"Fica,Ficam" }} só como histórico.
+</div>
+{% endif %}
+{% endwith %}

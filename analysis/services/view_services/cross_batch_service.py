@@ -23,7 +23,7 @@ from django.utils import timezone
 from analysis.models import CrossBatch, CrossBatchItem
 from analysis.services.analyze_coordinates.search_for_car import SearchForCar
 from analysis.services.analyze_coordinates.search_for_sigef import SearchForSigef
-from analysis.templatetags.report_extras import base_severity
+from analysis.templatetags.report_extras import base_severity_of
 from car_system.models import SicarRecord
 from gov.models import Sigef
 
@@ -85,7 +85,7 @@ def summarize_result(result: dict) -> dict:
         ]
         bases.append({
             'nome': name,
-            'severity': base_severity(name),
+            'severity': base_severity_of(base),
             'count': len(real),
             'total_area': round(sum(_to_float(item.get('area')) or 0 for item in real), 4),
             'neutral_count': len(areas) - len(real),

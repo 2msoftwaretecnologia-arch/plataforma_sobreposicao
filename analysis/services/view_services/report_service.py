@@ -13,6 +13,7 @@ from shapely.geometry import shape
 
 from analysis.services.view_services.bases_3d import MUNICIPIOS_JSON, TOCANTINS_GEOJSON
 from analysis.services.view_services.land_use_service import comparar_uso_solo
+from deforestation_fires.services.prodes import MARCO_LEGAL, resumo_prodes
 
 # Níveis usados no relatório. A ordem define a ordem das seções.
 ALERTA = 'alerta'        # problema sério, exige ação
@@ -87,7 +88,7 @@ _BASE_GUIDE = (
     (('Prodes',), {
         'titulo': 'Desmatamento registrado pelo governo (PRODES)',
         'o_que_e': 'Mapeamento oficial do INPE que registra, por satélite, as áreas desmatadas a cada ano.',
-        'se_encontrado': 'O governo registrou desmatamento dentro da propriedade. Se aconteceu depois de 22/07/2008 e sem autorização, a área pode precisar ser recuperada.',
+        'se_encontrado': 'O governo registrou desmatamento dentro da propriedade. Só o que aconteceu depois de 22/07/2008 pesa: sem autorização, essa área pode precisar ser recuperada. O anterior é área rural consolidada e fica como histórico.',
         'nivel': ATENCAO,
     }),
     (('Unidades de Conservação',), {
@@ -372,6 +373,40 @@ def _overlap_check(bases, pergunta, nivel, resposta_sim, explicacao_sim, explica
     return _check(pergunta, nivel, resposta_sim + detalhe, explicacao_sim)
 
 
+def _prodes_check(bases):
+    """Semáforo do PRODES: só acende com desmatamento depois de 22/07/2008."""
+    pergunta = f'O governo registrou desmatamento depois de {MARCO_LEGAL}?'
+    if not bases:
+        return _check(pergunta, 'sem_dado', 'Não verificado',
+                      'Esta base não estava disponível para a sua conta no momento da análise.')
+    resumo = resumo_prodes([i for b in bases for i in b.get('areas_relevantes') or []])
+    depois, antes = resumo['depois'], resumo['antes']
+    if depois['quantidade']:
+        anos = ', '.join(str(a) for a in depois['anos'])
+        explicacao = (
+            f'O PRODES (INPE) mapeou {_ha_br(depois["area"])} de desmatamento dentro da propriedade depois '
+            f'do marco do Código Florestal ({MARCO_LEGAL}). Sem autorização do órgão ambiental, essa área '
+            'pode precisar ser recuperada.'
+        )
+        if antes['quantidade']:
+            explicacao += (f' Outros {_ha_br(antes["area"])} são anteriores ao marco: área consolidada, '
+                           'só como histórico.')
+        return _check(pergunta, ATENCAO, 'Sim' + (f' — {anos}' if anos else ''), explicacao)
+    if antes['quantidade']:
+        anos = ', '.join(str(a) for a in antes['anos'])
+        return _check(
+            pergunta, 'ok', 'Não',
+            f'O PRODES só registrou desmatamento anterior a {MARCO_LEGAL}'
+            + (f' (PRODES {anos})' if anos else '')
+            + f', somando {_ha_br(antes["area"])}. É área rural consolidada, com tratamento mais brando na lei.',
+        )
+    explicacao = 'O mapeamento oficial do governo (PRODES) não registrou desmatamento na área.'
+    if any(b.get('areas_residuais') for b in bases):
+        explicacao += (' Há apenas um encoste mínimo na divisa, que quase sempre é '
+                       'diferença de desenho entre os mapas.')
+    return _check(pergunta, 'ok', 'Não', explicacao)
+
+
 def _reserva_legal(resultado, demonstrativo, recibo):
     """Compara a Reserva Legal exigida (calculada pela vegetação) com a declarada no CAR."""
     exigida = _to_float(resultado.get('area_preservada_total'))
@@ -440,14 +475,7 @@ def build_checklist(bases, rl, demonstrativo, recibo, uso_solo=None, limite=TOLE
             'Nenhum alerta de desmatamento recente foi encontrado dentro da área.',
             nomes=('detection_year', 'ano_alerta'),
         ),
-        _overlap_check(
-            _find_bases(bases, 'Prodes'),
-            'O governo registrou desmatamento na área?', ATENCAO, 'Sim',
-            'O PRODES (INPE) mapeou desmatamento dentro da propriedade. Desmatamentos antigos, '
-            'anteriores a 22/07/2008, costumam ter tratamento mais brando na lei.',
-            'O mapeamento oficial do governo (PRODES) não registrou desmatamento na área.',
-            nomes='ano',
-        ),
+        _prodes_check(_find_bases(bases, 'Prodes')),
         _uso_solo_check(uso_solo, limite),
         _overlap_check(
             _find_bases(bases, 'Indígenas', 'Indigenas', 'Quilombolas'),
@@ -560,6 +588,16 @@ def build_report_context(data):
         base['total_residual'] = sum(_to_float(i.get('area')) for i in base['areas_residuais'])
         base['pct'] = min(base['total_area'] / tamanho * 100, 100) if tamanho else None
         base['guia'] = base_guide(base.get('nome_base'))
+        if 'Prodes' in (base.get('nome_base') or '') and base['areas_relevantes']:
+            # Depois de 22/07/2008 primeiro; só desmatamento antigo vira informativo.
+            prodes = resumo_prodes(base['areas_relevantes'])
+            base['areas_relevantes'] = prodes['depois']['itens'] + prodes['antes']['itens']
+            if not prodes['depois']['quantidade']:
+                base['guia'] = {
+                    **base['guia'], 'nivel': INFO,
+                    'se_encontrado': f'Todo o desmatamento registrado é anterior a {MARCO_LEGAL}: área rural '
+                                     'consolidada, que fica só como histórico.',
+                }
         base['cor_mapa'] = MAPA_CORES[base['guia']['nivel']]
 
         # Um único registro cobrindo a propriedade inteira desenharia só o

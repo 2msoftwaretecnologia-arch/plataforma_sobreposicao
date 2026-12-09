@@ -696,6 +696,40 @@
   vertical-align: 1px;
 }
 
+/* PRODES: o que é depois de 22/07/2008 importa; o anterior é histórico. */
+.ov-aviso {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--info-line);
+  border-radius: 12px;
+  background: var(--info-bg);
+  color: var(--ink-900);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ov-aviso strong { color: var(--info); }
+.ov-aviso--sim { border-color: var(--critical-line); background: var(--critical-bg); }
+.ov-aviso--sim strong { color: var(--critical); }
+
+.ov-marco {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+.ov-marco--depois { background: var(--critical-bg); color: var(--critical); }
+.ov-marco--antes { background: var(--cream-100); color: var(--ink-500); }
+.ov-item--antigo { opacity: .62; }
+.ov-item--antigo:hover, .ov-item--antigo.is-focused { opacity: 1; }
+.ov-base__prodes { font-weight: 700; color: var(--ink-500); }
+.ov-base__prodes--sim { color: var(--critical); }
+
 .ov-facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,6 +1,8 @@
 from django import template
 from django.utils.formats import number_format
 
+from deforestation_fires.services.prodes import base_prodes_sem_relevantes, prodes_pos_marco, resumo_prodes
+
 register = template.Library()
 
 # Ordem importa: mantém correspondência com os mesmos trechos de nome usados
@@ -88,6 +90,38 @@ def base_severity(nome_base):
     return "info"
 
 
+def base_severity_of(base):
+    """Gravidade de uma base do resultado, olhando também o que foi achado nela:
+    PRODES só com desmatamento anterior a 22/07/2008 (área consolidada) é
+    informativo, não crítico."""
+    if base_prodes_sem_relevantes(base):
+        return "info"
+    return base_severity(base.get("nome_base"))
+
+
+@register.filter
+def prodes_resumo(base):
+    """Desmatamentos do PRODES separados em depois/antes de 22/07/2008."""
+    return resumo_prodes(base.get("areas_encontradas") if isinstance(base, dict) else base)
+
+
+@register.filter
+def prodes_item_pos_marco(item):
+    """Desmatamento do PRODES depois de 22/07/2008 (o que importa na análise)."""
+    return prodes_pos_marco(item)
+
+
+@register.filter
+def itens_da_base(base):
+    """Itens de uma base na ordem da lista: no PRODES, os desmatamentos depois
+    de 22/07/2008 vêm antes dos antigos (cada grupo continua por área)."""
+    itens = base.get("areas_encontradas") or []
+    if "prodes" not in (base.get("nome_base") or "").lower():
+        return itens
+    resumo = resumo_prodes(itens)
+    return resumo["depois"]["itens"] + resumo["antes"]["itens"]
+
+
 @register.filter
 def pct_of_property(area, total_area):
     """Porcentagem que `area` (ha) representa de `total_area` (ha), ou None se não for calculável."""
@@ -107,10 +141,10 @@ def bases_overview(bases):
     bases = bases or []
     com_sobreposicao = [b for b in bases if b.get("areas_encontradas")]
     sem_sobreposicao = [b for b in bases if not b.get("areas_encontradas")]
-    criticas = sum(1 for b in com_sobreposicao if base_severity(b.get("nome_base")) == "critical")
-    atencao = sum(1 for b in com_sobreposicao if base_severity(b.get("nome_base")) == "warning")
-    criticas_nomes = [b.get("nome_base") for b in com_sobreposicao if base_severity(b.get("nome_base")) == "critical"]
-    atencao_nomes = [b.get("nome_base") for b in com_sobreposicao if base_severity(b.get("nome_base")) == "warning"]
+    criticas_nomes = [b.get("nome_base") for b in com_sobreposicao if base_severity_of(b) == "critical"]
+    atencao_nomes = [b.get("nome_base") for b in com_sobreposicao if base_severity_of(b) == "warning"]
+    criticas = len(criticas_nomes)
+    atencao = len(atencao_nomes)
     return {
         "total": len(bases),
         "com_sobreposicao": len(com_sobreposicao),
@@ -139,7 +173,7 @@ def bases_by_severity(bases):
     for chave, rotulo, descricao in _SEVERITY_GROUPS:
         itens = [
             b for b in (bases or [])
-            if b.get("areas_encontradas") and base_severity(b.get("nome_base")) == chave
+            if b.get("areas_encontradas") and base_severity_of(b) == chave
         ]
         if itens:
             grupos.append({"key": chave, "label": rotulo, "description": descricao, "bases": itens})

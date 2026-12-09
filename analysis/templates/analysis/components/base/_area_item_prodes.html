@@ -1,11 +1,18 @@
-<article class="ov-item" data-area="{{ area.area|stringformat:'f' }}">
+{% load report_extras %}
+{% with depois=area|prodes_item_pos_marco %}
+<article class="ov-item{% if not depois %} ov-item--antigo{% endif %}" data-area="{{ area.area|stringformat:'f' }}" data-grupo="{% if depois %}0{% else %}1{% endif %}">
     {% include "analysis/components/base/_area_item_head.html" %}
-    <p class="ov-item__title">{% firstof area.identificacao area.item_info "Polígono de desmatamento" %}</p>
+    <p class="ov-item__title">
+        {% firstof area.identificacao "Polígono de desmatamento" %}
+        {% if depois %}<span class="ov-marco ov-marco--depois">Depois de 22/07/2008 · importa</span>
+        {% else %}<span class="ov-marco ov-marco--antes">Antes de 22/07/2008 · área consolidada</span>{% endif %}
+    </p>
     {% if area.ano or area.satelite or area.data_da_imagem %}
     <dl class="ov-facts">
-        {% if area.ano %}<div><dt>Ano</dt><dd>{{ area.ano }}</dd></div>{% endif %}
+        {% if area.ano %}<div><dt>Ano PRODES</dt><dd>{{ area.ano }}</dd></div>{% endif %}
         {% if area.satelite %}<div><dt>Satélite</dt><dd>{{ area.satelite }}</dd></div>{% endif %}
         {% if area.data_da_imagem %}<div><dt>Data da imagem</dt><dd>{{ area.data_da_imagem }}</dd></div>{% endif %}
     </dl>
     {% endif %}
 </article>
+{% endwith %}

@@ -130,3 +130,51 @@ class MptoRegistroTests(SimpleTestCase):
         self.assertEqual(check["pergunta"], "Há alerta de desmatamento recente?")
         self.assertEqual(check["status"], ALERTA)
         self.assertEqual(check["resposta"], "Sim — 2025")
+
+
+PRODES = "Base de Dados Prodes"
+
+
+class ProdesMarcoTests(SimpleTestCase):
+    """Só o desmatamento depois de 22/07/2008 (PRODES 2009 em diante) importa."""
+
+    def test_ano_que_separa_o_marco(self):
+        from deforestation_fires.services.prodes import prodes_pos_marco
+
+        self.assertFalse(prodes_pos_marco({"ano": "2008"}))
+        self.assertFalse(prodes_pos_marco({"ano": "2002"}))
+        self.assertTrue(prodes_pos_marco({"ano": "2009"}))
+        self.assertTrue(prodes_pos_marco({"ano": "2010.0"}))
+        # Sem ano: na dúvida, mostra como relevante.
+        self.assertTrue(prodes_pos_marco({}))
+
+    def test_formatter_marca_o_item(self):
+        from deforestation_fires.models import Prodes
+        from deforestation_fires.services.formatter.prodes_formatter import ProdesFormatter
+
+        obj = Prodes(identification="DESMATAMENTO", year="2008", image_date="2008-08-01", satelite="LANDSAT-5")
+        out = ProdesFormatter().format(obj, INTERSEC)
+        self.assertFalse(out["pos_marco_2008"])
+        self.assertIn("antes de 22/07/2008", out["item_info"])
+
+    def test_gravidade_e_ordem_na_tela(self):
+        from analysis.templatetags.report_extras import base_severity_of, itens_da_base
+
+        antigo = {"nome_base": PRODES, "areas_encontradas": [{"ano": "2004", "area": 3}]}
+        self.assertEqual(base_severity_of(antigo), "info")
+        misto = {"nome_base": PRODES, "areas_encontradas": [{"ano": "2004", "area": 9}, {"ano": "2015", "area": 1}]}
+        self.assertEqual(base_severity_of(misto), "critical")
+        self.assertEqual([i["ano"] for i in itens_da_base(misto)], ["2015", "2004"])
+
+    def test_semaforo_so_acende_depois_do_marco(self):
+        rl = {"tem_deficit": False, "avaliada": False}
+        so_antigo = [{"nome_base": PRODES, "areas_relevantes": [{"ano": "2006", "area": 4}]}]
+        check = build_checklist(so_antigo, rl, None, None)[2]
+        self.assertEqual(check["pergunta"], "O governo registrou desmatamento depois de 22/07/2008?")
+        self.assertEqual(check["status"], "ok")
+        self.assertIn("2006", check["explicacao"])
+
+        recente = [{"nome_base": PRODES, "areas_relevantes": [{"ano": "2006", "area": 4}, {"ano": "2021", "area": 2}]}]
+        check = build_checklist(recente, rl, None, None)[2]
+        self.assertEqual(check["status"], ATENCAO)
+        self.assertEqual(check["resposta"], "Sim — 2021")

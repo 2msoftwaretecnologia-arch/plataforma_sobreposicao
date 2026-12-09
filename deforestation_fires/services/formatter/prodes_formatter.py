@@ -1,6 +1,8 @@
 from kernel.service.abstract.base_formatter import BaseFormatter
 from datetime import datetime
 
+from deforestation_fires.services.prodes import MARCO_LEGAL, prodes_pos_marco
+
 class ProdesFormatter(BaseFormatter):
     def _format_date(self, date_str):
         if not date_str:
@@ -20,13 +22,16 @@ class ProdesFormatter(BaseFormatter):
 
     def format(self, model_obj, intersec):
         image_date = self._format_date(model_obj.image_date)
+        pos_marco = prodes_pos_marco({"ano": model_obj.year})
+        marco = f"{'depois' if pos_marco else 'antes'} de {MARCO_LEGAL}"
         return {
             "area": intersec["intersection_area_ha"],
             "identificacao": model_obj.identification,
             "ano": model_obj.year,
             "satelite": model_obj.satelite,
             "data_da_imagem": image_date,
-            "item_info": f"Prodes: {model_obj.identification} - Ano: {model_obj.year} - Satélite: {model_obj.satelite} - Data: {image_date}",
+            "pos_marco_2008": pos_marco,
+            "item_info": f"Prodes: {model_obj.identification} - Ano: {model_obj.year} ({marco}) - Satélite: {model_obj.satelite} - Data: {image_date}",
             "polygon_wkt": intersec["intersection_geom"].wkt,
             "polygon_geojson": intersec["intersection_geom"].geojson,
         }

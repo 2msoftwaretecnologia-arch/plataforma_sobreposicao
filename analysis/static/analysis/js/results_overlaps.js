@@ -194,6 +194,9 @@
                     if (label) label.textContent = dir === 'desc' ? 'Maior área' : 'Menor área';
                     $all('.ov-item', itemsBox)
                         .sort(function (a, b) {
+                            // data-grupo: no PRODES, os desmatamentos depois de 2008 ficam sempre antes.
+                            var ga = +(a.dataset.grupo || 0), gb = +(b.dataset.grupo || 0);
+                            if (ga !== gb) return ga - gb;
                             var va = parseFloat(a.dataset.area || 0), vb = parseFloat(b.dataset.area || 0);
                             return dir === 'desc' ? vb - va : va - vb;
                         })

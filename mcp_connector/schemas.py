@@ -24,6 +24,8 @@ class ItemResumo(Schema):
     descricao: str = ''
     area_ha: float | None = None
     residual: bool | None = Field(None, description='Encoste menor que limite_residual_ha (diferença de desenho).')
+    depois_do_marco_2008: bool | None = Field(None, description=(
+        'Só no PRODES: true = desmatamento depois de 22/07/2008 (o que importa); false = anterior, área consolidada.'))
 
 
 class BaseResumo(Schema):
@@ -64,6 +66,8 @@ class ItemDetalhe(Schema):
     descricao: str = ''
     area_ha: float | None = None
     fora_de_unidade: bool | None = None
+    depois_do_marco_2008: bool | None = Field(None, description=(
+        'Só no PRODES: true = desmatamento depois de 22/07/2008 (o que importa); false = anterior, área consolidada.'))
     atributos: dict[str, Any] = {}
 
 
