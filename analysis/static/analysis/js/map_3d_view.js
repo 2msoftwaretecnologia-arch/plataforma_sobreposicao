@@ -958,9 +958,13 @@
         map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
         map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
-        // Usuário mexeu na câmera: para de girar sozinho.
+        // Usuário mexeu na câmera: para de girar sozinho e a inclinação fica
+        // onde ele deixar.
         ['mousedown', 'touchstart', 'wheel'].forEach(function (ev) {
-            map.getCanvasContainer().addEventListener(ev, stopOrbit, { passive: true });
+            map.getCanvasContainer().addEventListener(ev, function () {
+                state.intro = null;
+                stopOrbit();
+            }, { passive: true });
         });
 
         // O easeTo/flyTo do MapLibre 4 termina com a elevação da câmera
@@ -1381,8 +1385,29 @@
         state.orbitFrame = global.requestAnimationFrame(orbitStep);
     }
 
+    // Inclinação de abertura em andamento: { pitch, bearing, end }. Lado a
+    // lado, qualquer movimento do 2D (o layout da página assentando, a
+    // janela mudando de tamanho) chega ao 3D por um jumpTo, que cancela o
+    // easeTo da inclinação: ela parava no meio, ou deitada, e o giro
+    // automático começava num mapa chapado. Enquanto há `intro`, a
+    // inclinação é retomada depois de cada jumpTo da sincronização.
+    function tiltTo(pitch, bearing, duration) {
+        state.intro = { pitch: pitch, bearing: bearing, end: Date.now() + duration };
+        if (reduceMotion()) state.map.jumpTo({ pitch: pitch, bearing: bearing });
+        else state.map.easeTo({ pitch: pitch, bearing: bearing, duration: duration, essential: true });
+    }
+
+    function resumeIntro() {
+        var intro = state.intro;
+        if (!intro || !state.map) return;
+        var left = Math.max(intro.end - Date.now(), 400);
+        if (reduceMotion()) state.map.jumpTo({ pitch: intro.pitch, bearing: intro.bearing });
+        else state.map.easeTo({ pitch: intro.pitch, bearing: intro.bearing, duration: left, essential: true });
+    }
+
     function startOrbit() {
         if (state.orbiting || !state.map) return;
+        state.intro = null;
         state.orbiting = true;
         state.lastFrame = 0;
         el.orbit.setAttribute('aria-pressed', 'true');
@@ -1398,13 +1423,33 @@
         if (reduceMotion() || state.free) return;
         state.autoOrbitTimer = global.setTimeout(function () {
             state.autoOrbitTimer = null;
-            if (!el.root.hidden) startOrbit();
+            state.awaitTilt = ++tiltSeq;
+            orbitWhenTilted(tiltSeq);
         }, FRAME_DURATION + 300);
+    }
+
+    // Só começa a girar com o mapa inclinado (girar de cima parece um mapa
+    // 2D rodando). Se a descida foi interrompida, inclina de novo e espera o
+    // fim do movimento; cada interrupção da sincronização gera outro
+    // 'moveend' e a espera continua. Mexer no 3D (stopOrbit) desiste.
+    var tiltSeq = 0;
+    function orbitWhenTilted(seq) {
+        var map = state.map;
+        if (state.awaitTilt !== seq) return;
+        if (!map || el.root.hidden) { state.awaitTilt = false; return; }
+        if (map.getPitch() >= TOUR_PITCH - 2) {
+            state.awaitTilt = false;
+            startOrbit();
+            return;
+        }
+        if (!state.intro || !map.isMoving()) tiltTo(TOUR_PITCH, map.getBearing(), 900);
+        map.once('moveend', function () { global.setTimeout(function () { orbitWhenTilted(seq); }, 0); });
     }
 
     function stopOrbit() {
         global.clearTimeout(state.autoOrbitTimer);
         state.autoOrbitTimer = null;
+        state.awaitTilt = false;
         if (!state.orbiting) return;
         state.orbiting = false;
         if (state.orbitFrame) global.cancelAnimationFrame(state.orbitFrame);
@@ -1443,6 +1488,7 @@
         state.map.jumpTo(Object.assign({ center: [c.lng, c.lat], zoom: lmap.getZoom() - LEAFLET_ZOOM_OFFSET }, extra || {}));
         sync.lock = null;
         sync.last3d = null;
+        if (!extra) resumeIntro();
     }
 
     // 2D no mesmo lugar do 3D, só quando o centro ou o zoom mudaram (girar a
@@ -1610,11 +1656,8 @@
     function startView() {
         if (state.mode === 'split') {
             bindSync();
-            var map = state.map;
             cameraFrom2D({ pitch: 0, bearing: 0 });
-            var tilted = { pitch: TOUR_PITCH, bearing: TOUR_BEARING };
-            if (reduceMotion()) map.jumpTo(tilted);
-            else map.easeTo(Object.assign({ duration: FRAME_DURATION, essential: true }, tilted));
+            tiltTo(TOUR_PITCH, TOUR_BEARING, FRAME_DURATION);
         } else {
             frameProperty(true);
         }
@@ -1622,6 +1665,7 @@
     }
 
     function hide() {
+        state.intro = null;
         stopOrbit();
         el.root.hidden = true;
         state.mode = null;
