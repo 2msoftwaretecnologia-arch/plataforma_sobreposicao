@@ -16,6 +16,7 @@ from statistics import median
 from django.core.cache import cache
 from django.db import connection
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
 from analysis.models import SearchHistory
@@ -26,6 +27,7 @@ from .user_stats import avatar_color, fmt_buscas, last_seen
 FACTS_KEY = 'painel:busca:v1:{}'
 FACTS_BATCH = 15
 TOP_SLICES = 5
+MAP_POPUP_BUSCAS = 6  # buscas listadas ao clicar num ponto do mapa (as mais recentes)
 
 PERIODOS = {'7': ('7 dias', 7), '30': ('30 dias', 30), '90': ('90 dias', 90), 'tudo': ('Tudo', None)}
 
@@ -240,9 +242,23 @@ def _ranked(counter, total, color_from_slot=True):
     return items
 
 
+def _map_buscas(rows):
+    """As buscas mais recentes de um ponto do mapa, para a janela que abre
+    ao clicar nele (cada uma leva ao resultado em `busca_detalhe`)."""
+    labels_tipo = dict(SearchHistory.SearchType.choices)
+    recentes = sorted(rows, key=lambda r: r['created_at'], reverse=True)[:MAP_POPUP_BUSCAS]
+    return [{
+        'url': reverse('control_panel:busca_detalhe', args=[r['id']]),
+        'quem': r['user__username'] or 'usuário removido',
+        'quando': timezone.localtime(r['created_at']).strftime('%d/%m/%Y %H:%M'),
+        'alvo': r['car_input'] or labels_tipo.get(r['search_type'], r['search_type']),
+        'conflitos': r['conflitos_count'],
+    } for r in recentes]
+
+
 def build_searches_dashboard(qs_periodo, dias, inicio, now):
     rows = list(qs_periodo.values('id', 'search_type', 'sucesso', 'conflitos_count', 'area_ha',
-                                  'created_at', 'user_id', 'user__username'))
+                                  'created_at', 'user_id', 'user__username', 'car_input'))
     total = len(rows)
     ok = [r for r in rows if r['sucesso']]
     erros = total - len(ok)
@@ -299,12 +315,14 @@ def build_searches_dashboard(qs_periodo, dias, inicio, now):
         key = (round(f['lat'], 4), round(f['lon'], 4))
         p = pontos.setdefault(key, {'lat': f['lat'], 'lon': f['lon'], 'n': 0, 'conflito': 0,
                                     'municipio': f.get('municipio') or 'Fora do Tocantins',
-                                    'ultima': r['created_at']})
+                                    'ultima': r['created_at'], 'buscas': []})
         p['n'] += 1
         p['conflito'] += 1 if r['conflitos_count'] > 0 else 0
         p['ultima'] = max(p['ultima'], r['created_at'])
+        p['buscas'].append(r)
     map_points = [{'lat': p['lat'], 'lon': p['lon'], 'n': p['n'], 'conflito': p['conflito'],
-                   'municipio': p['municipio'], 'ultima': timezone.localtime(p['ultima']).strftime('%d/%m/%Y')}
+                   'municipio': p['municipio'], 'ultima': timezone.localtime(p['ultima']).strftime('%d/%m/%Y'),
+                   'buscas': _map_buscas(p['buscas'])}
                   for p in pontos.values()]
 
     quem = Counter(r['user__username'] for r in rows if r['user__username'])

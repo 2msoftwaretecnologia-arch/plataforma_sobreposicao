@@ -6,7 +6,7 @@
 {% block body_class %}viz-page searches-page access-management-page{% endblock %}
 
 {% block content %}
-<link rel="stylesheet" href="{% static 'control_panel/css/charts.css' %}?v=20261214">
+<link rel="stylesheet" href="{% static 'control_panel/css/charts.css' %}?v=20261214b">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 <div class="st-header">
@@ -275,7 +275,7 @@
         <div class="sx-map-legend">
             <span><i class="sx-dot sx-dot-conflito"></i>Teve conflito</span>
             <span><i class="sx-dot sx-dot-limpa"></i>Sem conflito</span>
-            <span class="sx-map-hint">O tamanho do círculo cresce com o número de buscas no mesmo lugar</span>
+            <span class="sx-map-hint">Clique num círculo para abrir o resultado das buscas · o tamanho cresce com o número de buscas no lugar</span>
         </div>
         {{ stats.map_points|json_script:"sx-map-data" }}
         {% else %}
@@ -488,5 +488,5 @@
 
 <div class="st-tooltip" role="tooltip" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="{% static 'control_panel/js/charts.js' %}" defer></script>
+<script src="{% static 'control_panel/js/charts.js' %}?v=20261214b" defer></script>
 {% endblock %}

@@ -149,6 +149,25 @@
         map.on('click', function () { map.scrollWheelZoom.enable(); });
         map.on('mouseout', function () { map.scrollWheelZoom.disable(); });
 
+        // Janela do clique: as buscas daquele lugar, cada uma com o link para o resultado.
+        var escAttr = function (t) { return esc(t).replace(/"/g, '&quot;'); };
+        var popupBuscas = function (p) {
+            var itens = (p.buscas || []).map(function (b) {
+                var res = b.conflitos
+                    ? '<span class="sx-pop-res is-conflito">' + b.conflitos + (b.conflitos === 1 ? ' conflito' : ' conflitos') + '</span>'
+                    : '<span class="sx-pop-res is-limpa">Sem conflito</span>';
+                return '<li><div class="sx-pop-info"><strong title="' + escAttr(b.alvo) + '">' + esc(b.alvo) + '</strong>' +
+                    '<small>' + esc(b.quem) + ' · ' + esc(b.quando) + '</small>' + res + '</div>' +
+                    '<a class="sx-pop-open" href="' + escAttr(b.url) + '">Ver resultado</a></li>';
+            }).join('');
+            var resto = p.n - (p.buscas || []).length;
+            return '<div class="sx-pop"><div class="sx-pop-head"><strong>' + esc(p.municipio) + '</strong>' +
+                '<span>' + p.n + (p.n === 1 ? ' busca' : ' buscas') + ' aqui</span></div>' +
+                '<ul>' + itens + '</ul>' +
+                (resto > 0 ? '<p class="sx-pop-more">e mais ' + resto + (resto === 1 ? ' busca antiga' : ' buscas antigas') +
+                    ' — veja no histórico abaixo</p>' : '') + '</div>';
+        };
+
         var bounds = [];
         pontos.sort(function (a, b) { return b.n - a.n; }).forEach(function (p) {
             var cor = p.conflito > 0 ? corConflito : corLimpa;
@@ -163,6 +182,8 @@
                 '<br><span class="sx-map-tip-date">Última: ' + esc(p.ultima) + '</span>',
                 { direction: 'top', offset: [0, -4], className: 'sx-map-tip' }
             );
+            marker.bindPopup(popupBuscas(p), { className: 'sx-map-pop', maxWidth: 340, minWidth: 260 });
+            marker.on('popupopen', function () { marker.closeTooltip(); });
             bounds.push([p.lat, p.lon]);
         });
         if (bounds.length === 1) map.setView(bounds[0], 10);
