@@ -68,8 +68,11 @@ class FinalResultBuilder:
             "poligonos_imoveis": property_polygons,
             "alvo_geojson": alvo_geojson,
             "alvo_wkt": alvo_wkt,
-            # Preenchido quando o WFS do SICAR não respondeu (ver `sicar_wfs`).
-            "aviso_sicar": getattr(target, "sicar_warning", None),
+            # Preenchido quando o WFS do SICAR (ver `sicar_wfs`) ou a consulta
+            # ao vivo do PRODES/MapBiomas fora do TO (ver `live_layers`) falhou.
+            "aviso_sicar": " ".join(
+                w for w in [getattr(target, "sicar_warning", None), *getattr(target, "live_warnings", [])] if w
+            ) or None,
         }
         
         return data
@@ -241,6 +244,10 @@ class FinalResultBuilder:
             "MptoRealTimeAlert": "Base de Alertas de Desmatamento em Tempo Real (MPTO)",
             "MptoDeforestationClassification": "Base de Desmatamento Legal e Ilegal por Imóvel (MPTO)",
             "MptoPropertyAlertHistory": "Base de Histórico de Alertas por Imóvel (MPTO)",
+            "StateEmbargo": "Base de Embargos Estaduais",
+            "StateSuppressionAuthorization": "Base de Autorizações de Supressão Estaduais",
+            "StateConservationUnit": "Base de Unidades de Conservação Estaduais",
+            "StateDeforestationAlert": "Base de Alertas de Desmatamento Estaduais",
             "Highways": "Base de Dados de Rodovias",
         }
         return mapping.get(layer.__name__, layer.__name__)
@@ -276,6 +283,10 @@ class FinalResultBuilder:
             "MptoRealTimeAlert": "#B71C1C",
             "MptoDeforestationClassification": "#AD1457",
             "MptoPropertyAlertHistory": "#E65100",
+            "StateEmbargo": "#BF360C",
+            "StateSuppressionAuthorization": "#558B2F",
+            "StateConservationUnit": "#00695C",
+            "StateDeforestationAlert": "#C2185B",
             "Highways": "#9E9E9E",
         }
         return mapping.get(layer.__name__, "#9E9E9E")

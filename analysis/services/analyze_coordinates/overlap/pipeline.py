@@ -1,5 +1,6 @@
 from analysis.services.analyze_coordinates.overlap.overlap_service import OverlapService
 from car_system.models import SicarRecord
+from analysis.services.analyze_coordinates.overlap import live_layers
 from car_system.services import sicar_wfs
 
 
@@ -29,6 +30,12 @@ class OverlapPipeline:
                 # Traz do WFS do SICAR os imóveis atuais da área antes de
                 # cruzar; se falhar, cruza com o que já está no banco.
                 target.sicar_warning = sicar_wfs.sync_geometry(target.geometry).warning
+            elif layer in live_layers.LIVE_LAYERS:
+                # Fora do TO, PRODES e MapBiomas vêm da API só no retângulo da
+                # área (ver `live_layers`); se falhar, cruza com o banco.
+                warning = live_layers.sync_geometry(layer, target.geometry)
+                if warning:
+                    target.live_warnings = [*getattr(target, "live_warnings", []), warning]
             rows = service.compute_intersections(layer)
             if progress:
                 progress.layer_done(layer, rows)

@@ -1,0 +1,41 @@
+{% load report_extras %}
+{# Bases estaduais (state_layers): embargos, autorizações de supressão, UCs e alertas. #}
+<div class="record-list">
+    {% for item in items %}
+    <div class="record-card">
+        <div class="record-card__header">
+            <div>
+                <span class="record-card__title">
+                    {% if item.nome_uc %}{{ item.nome_uc }}
+                    {% elif item.numero_termo %}Embargo nº {{ item.numero_termo }}
+                    {% elif item.tipo_autorizacao %}{{ item.tipo_autorizacao }}{% if item.numero_autorizacao %} nº {{ item.numero_autorizacao }}{% endif %}
+                    {% elif item.tipo_alerta %}{{ item.tipo_alerta }}{% if item.id_alerta %} — alerta {{ item.id_alerta }}{% endif %}
+                    {% else %}{{ item.item_info|default:"-" }}{% endif %}
+                </span>
+                <span class="record-card__subtitle">{{ item.orgao|default:"-" }}{% if item.uf %} · {{ item.uf }}{% endif %}{% if item.municipio %} · {{ item.municipio }}{% endif %}</span>
+            </div>
+            <div class="record-card__tags">
+                <span class="badge{% if item.numero_termo or item.tipo_alerta %} badge--negative{% endif %}">{{ item.area|ha }} na área</span>
+            </div>
+        </div>
+        <dl class="record-card__fields">
+            {% if item.processo %}<div><dt>Processo</dt><dd>{{ item.processo }}</dd></div>{% endif %}
+            {% if item.data_embargo %}<div><dt>Data</dt><dd>{{ item.data_embargo }}</dd></div>{% endif %}
+            {% if item.data_emissao %}<div><dt>Emissão</dt><dd>{{ item.data_emissao }}</dd></div>{% endif %}
+            {% if item.data_validade %}<div><dt>Validade</dt><dd>{{ item.data_validade }}</dd></div>{% endif %}
+            {% if item.data_alerta or item.ano_alerta %}<div><dt>Data do alerta</dt><dd>{{ item.data_alerta|default:item.ano_alerta }}</dd></div>{% endif %}
+            {% if item.situacao %}<div class="record-card__wide"><dt>Situação</dt><dd>{{ item.situacao }}</dd></div>{% endif %}
+            {% if item.area_autorizada_ha %}<div><dt>Área autorizada</dt><dd>{{ item.area_autorizada_ha|ha }}</dd></div>{% endif %}
+            {% if item.area_informada_ha %}<div><dt>Área informada</dt><dd>{{ item.area_informada_ha|ha }}</dd></div>{% endif %}
+            {% if item.area_alerta_ha %}<div><dt>Área do alerta</dt><dd>{{ item.area_alerta_ha|ha }}</dd></div>{% endif %}
+            {% if item.numero_car %}<div class="record-card__wide"><dt>CAR</dt><dd>{{ item.numero_car }}</dd></div>{% endif %}
+            {% if item.categoria %}<div class="record-card__wide"><dt>Categoria</dt><dd>{{ item.categoria }}{% if item.grupo %} ({{ item.grupo }}){% endif %}</dd></div>{% endif %}
+            {% if item.ato_legal %}<div class="record-card__full"><dt>Ato legal</dt><dd>{{ item.ato_legal }}</dd></div>{% endif %}
+            {% if item.infracao %}<div class="record-card__full"><dt>Infração</dt><dd>{{ item.infracao }}</dd></div>{% endif %}
+            {% if item.finalidade %}<div class="record-card__full"><dt>Finalidade</dt><dd>{{ item.finalidade }}</dd></div>{% endif %}
+        </dl>
+    </div>
+    {% empty %}
+    <p class="muted">Nenhum registro encontrado.</p>
+    {% endfor %}
+</div>

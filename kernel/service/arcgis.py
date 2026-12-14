@@ -7,6 +7,7 @@ import requests
 
 SRID = 4674
 TIMEOUT = 300
+MIN_PAGE_SIZE = 100
 
 
 def fetch_arcgis_layer(layer_url, where="1=1"):
@@ -32,17 +33,22 @@ def fetch_arcgis_layer(layer_url, where="1=1"):
         "returnGeometry": "true",
         "outSR": SRID,
         "orderByFields": order_by,
-        "resultRecordCount": page_size,
         "f": "geojson",
     }
     frames, offset = [], 0
     while True:
         response = session.get(
-            f"{layer_url}/query", params={**params, "resultOffset": offset}, timeout=TIMEOUT
+            f"{layer_url}/query",
+            params={**params, "resultOffset": offset, "resultRecordCount": page_size},
+            timeout=TIMEOUT,
         )
-        response.raise_for_status()
-        data = response.json()
+        data = response.json() if response.ok else {"error": f"HTTP {response.status_code}"}
         if "error" in data:
+            # Alguns servidores (ex.: IMASUL-MS) estouram com páginas de
+            # geometrias pesadas: tenta de novo a mesma página, menor.
+            if page_size > MIN_PAGE_SIZE:
+                page_size = max(MIN_PAGE_SIZE, page_size // 2)
+                continue
             raise ValueError(f"A API do ArcGIS devolveu erro em {layer_url}: {data['error']}")
         features = data.get("features", [])
         if not features:

@@ -71,6 +71,19 @@ from deforestation_fires.tasks.mpto_importers import (
     MptoPropertyAlertHistoryImporter,
 )
 
+from state_layers.models import (
+    StateEmbargo,
+    StateSuppressionAuthorization,
+    StateConservationUnit,
+    StateDeforestationAlert,
+)
+from state_layers.tasks.importers import (
+    StateEmbargoImporter,
+    StateSuppressionAuthorizationImporter,
+    StateConservationUnitImporter,
+    StateDeforestationAlertImporter,
+)
+
 from seplan.models import Highways, Ipuca
 from seplan.tasks.Highways_importer import HighwaysImporter
 from seplan.tasks.ipuca_importer import IpucaImporter
@@ -105,6 +118,10 @@ LAYER_REGISTRY = {
     "MptoRealTimeAlert": {"model": MptoRealTimeAlert, "importer": MptoRealTimeAlertImporter},
     "MptoDeforestationClassification": {"model": MptoDeforestationClassification, "importer": MptoDeforestationClassificationImporter},
     "MptoPropertyAlertHistory": {"model": MptoPropertyAlertHistory, "importer": MptoPropertyAlertHistoryImporter},
+    "StateEmbargo": {"model": StateEmbargo, "importer": StateEmbargoImporter},
+    "StateSuppressionAuthorization": {"model": StateSuppressionAuthorization, "importer": StateSuppressionAuthorizationImporter},
+    "StateConservationUnit": {"model": StateConservationUnit, "importer": StateConservationUnitImporter},
+    "StateDeforestationAlert": {"model": StateDeforestationAlert, "importer": StateDeforestationAlertImporter},
     "Highways": {"model": Highways, "importer": HighwaysImporter},
     "Ipuca": {"model": Ipuca, "importer": IpucaImporter},
 }

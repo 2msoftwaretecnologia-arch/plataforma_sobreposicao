@@ -97,6 +97,7 @@ INSTALLED_APPS = [
     'deforestation_fires',
     'doc_extractor',
     'seplan',
+    'state_layers',
     # Antes do oauth2_provider: a tela de autorização do conector substitui a dele.
     'mcp_connector',
     'oauth2_provider',
@@ -249,6 +250,12 @@ SICAR_WFS_UFS = config('SICAR_WFS_UFS', default='AC,AL,AM,AP,BA,CE,DF,ES,GO,MA,M
 # Região de atuação opcional (ex.: 'TO,MA,PI,BA' para o MATOPIBA): estados em
 # destaque e enquadramento inicial do mapa. Vazio = Brasil todo, sem destaque.
 SICAR_FOCUS_UFS = config('SICAR_FOCUS_UFS', default='', cast=_UF_LIST)
+
+# Chave PÚBLICA que a SEMA-MT divulga no site para conexão ao Geoportal
+# (http://www.sema.mt.gov.br/transparencia/index.php/sistemas/simgeo); sem ela
+# o GeoServer da SEMA não lista nenhuma camada. Usada pelas bases estaduais
+# (state_layers/sources.py). Se a SEMA trocar a chave, ajustar no .env.
+SEMA_MT_AUTHKEY = config('SEMA_MT_AUTHKEY', default='541085de-9a2e-454e-bdba-eb3d57a2f492')
 SICAR_WFS_TIMEOUT = config('SICAR_WFS_TIMEOUT', default=30, cast=int)
 # Cenas CBERS-2B baixadas e corrigidas no servidor (cbers2b_service.py). Fora
 # de MEDIA_ROOT, que o nginx publica; `.cache/` já está no .gitignore.

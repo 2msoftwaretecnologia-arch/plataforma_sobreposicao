@@ -61,6 +61,32 @@ _BASE_GUIDE = (
         'se_encontrado': 'Existe autorização de desmatamento para parte da área. Desmatamento dentro dessa área e dentro da validade da autorização é regular.',
         'nivel': INFO,
     }),
+    # Bases dos órgãos ambientais dos outros estados: antes das entradas
+    # genéricas ("Embargos", "Unidades de Conservação").
+    (('Embargos Estaduais',), {
+        'titulo': 'Embargos estaduais',
+        'o_que_e': 'Áreas que o órgão ambiental do estado proibiu de usar por causa de uma infração ambiental, como desmatar sem autorização.',
+        'se_encontrado': 'Parte da área está embargada pelo órgão ambiental do estado. Nessa parte não se pode produzir até a situação ser regularizada, e o embargo pode bloquear crédito rural. Confira o termo e a situação de cada embargo.',
+        'nivel': ALERTA,
+    }),
+    (('Alertas de Desmatamento Estaduais',), {
+        'titulo': 'Alertas de desmatamento estaduais',
+        'o_que_e': 'Desmatamentos detectados por satélite pelos sistemas de monitoramento dos estados (como o Harpia, da Bahia, e a Lista de Desmatamento Ilegal, do Pará).',
+        'se_encontrado': 'O estado registrou retirada de vegetação dentro da área. Sem autorização do órgão ambiental, isso pode ser tratado como desmatamento ilegal.',
+        'nivel': ALERTA,
+    }),
+    (('Autorizações de Supressão Estaduais',), {
+        'titulo': 'Autorizações de supressão de vegetação estaduais',
+        'o_que_e': 'Áreas com autorização do órgão ambiental do estado para retirar vegetação nativa (ASV, autorização de desmate ou de exploração florestal).',
+        'se_encontrado': 'Existe autorização para retirar vegetação em parte da área. Desmatamento dentro dessa área e dentro da validade da autorização é regular.',
+        'nivel': INFO,
+    }),
+    (('Unidades de Conservação Estaduais',), {
+        'titulo': 'Unidades de Conservação estaduais',
+        'o_que_e': 'Parques, reservas e APAs criados pelos governos estaduais (no DF, pelo governo distrital).',
+        'se_encontrado': 'A área está, total ou parcialmente, dentro de uma unidade de conservação estadual. Dependendo da categoria, o uso da terra tem regras extras ou pode ser proibido.',
+        'nivel': ATENCAO,
+    }),
     (('Embargos', 'Embargoes'), {
         'titulo': 'Embargos do IBAMA',
         'o_que_e': 'Áreas que o IBAMA proibiu de usar por causa de uma infração ambiental, como desmatar sem autorização.',
@@ -462,13 +488,14 @@ def build_checklist(bases, rl, demonstrativo, recibo, uso_solo=None, limite=TOLE
     checks = [
         _overlap_check(
             _find_bases(bases, 'Embargos', 'Embargoes'),
-            'A área tem embargo do IBAMA?', ALERTA, 'Sim',
-            'Embargo é uma proibição de uso aplicada pelo IBAMA após uma infração ambiental. '
-            'Enquanto durar, a parte embargada não pode ser usada para produzir.',
-            'Não há embargo do IBAMA registrado dentro da área.',
+            'A área tem embargo ambiental?', ALERTA, 'Sim',
+            'Embargo é uma proibição de uso aplicada pelo IBAMA ou pelo órgão ambiental do estado '
+            'após uma infração ambiental. Enquanto durar, a parte embargada não pode ser usada para produzir.',
+            'Não há embargo do IBAMA nem dos órgãos estaduais registrado dentro da área.',
         ),
         _overlap_check(
-            _find_bases(bases, 'Mapbiomas', 'MapBiomas', 'Alertas de Desmatamento em Tempo Real'),
+            _find_bases(bases, 'Mapbiomas', 'MapBiomas', 'Alertas de Desmatamento em Tempo Real',
+                        'Alertas de Desmatamento Estaduais'),
             'Há alerta de desmatamento recente?', ALERTA, 'Sim',
             'Imagens de satélite mostraram retirada de vegetação nativa. '
             'É preciso confirmar se havia autorização do órgão ambiental.',
@@ -490,7 +517,7 @@ def build_checklist(bases, rl, demonstrativo, recibo, uso_solo=None, limite=TOLE
             'Áreas protegidas têm regras próprias de uso. Em APAs é possível produzir; '
             'em parques e reservas o uso pode ser proibido.',
             'A área não fica dentro de unidades de conservação nem de APAs.',
-            nomes=('unidade', 'unit'),
+            nomes=('unidade', 'unit', 'nome_uc'),
         ),
     ]
 

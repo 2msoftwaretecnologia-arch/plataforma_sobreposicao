@@ -467,7 +467,10 @@
           {% endif %}
         </div>
 
-        {% if "Sigef" in base.nome_base %}
+        {% if "Estaduais" in base.nome_base %}
+          {# Bases estaduais (embargos, autorizações, UCs e alertas dos órgãos dos outros estados) #}
+          {% include "analysis/components/tables/state_layers_table.html" with items=base.areas_relevantes %}
+        {% elif "Sigef" in base.nome_base %}
           {% include "analysis/components/tables/sigef_table.html" with items=base.areas_relevantes %}
         {% elif "Zoneamento" in base.nome_base %}
           {% include "analysis/components/tables/zoning_table.html" with items=base.areas_relevantes %}

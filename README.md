@@ -7,7 +7,7 @@ Aplicação Django para análise geoespacial de imóveis rurais. Ela recebe uma 
 - Consulta registros do SICAR/CAR cadastrados no banco.
 - Recebe shapefile compactado em ZIP e extrai a geometria da propriedade.
 - Lê PDFs de Recibo e Demonstrativo do CAR usando `pdfplumber`.
-- Calcula sobreposição entre a área analisada e bases como zoneamento, fitoecologia, APAs, terras indígenas, quilombolas, veredas, unidades de conservação, municípios, SIGEF, assentamentos, SNIC, MapBiomas, embargos IBAMA, PRODES, IPUCA e rodovias.
+- Calcula sobreposição entre a área analisada e bases como zoneamento, fitoecologia, APAs, terras indígenas, quilombolas, veredas, unidades de conservação, municípios, SIGEF, assentamentos, SNIC, MapBiomas, embargos IBAMA, PRODES, IPUCA, rodovias e bases estaduais (embargos, autorizações de supressão, UCs e alertas de desmatamento dos órgãos de outros estados).
 - Calcula áreas em hectares usando geometrias convertidas para SIRGAS 2000 / UTM 22S (`EPSG:31982`).
 - Exibe resultados por base, polígonos no mapa, tabelas, relatório para impressão e downloads em KML/SHP.
 - Importa bases geográficas a partir de arquivos ZIP cadastrados no painel administrativo.
@@ -338,6 +338,17 @@ Bases de desmatamento, embargos, PRODES e as do Painel de Monitoramento do Desma
 - `management/commands/convert.py`: comando auxiliar de conversão.
 - `services/formatter/*.py`: formatadores das bases.
 - `migrations/`: histórico do schema.
+
+Fora do Tocantins, PRODES e MapBiomas não são importados inteiros (o Brasil passa de 3 milhões de polígonos): na análise de uma área em outro estado, `analysis/services/analyze_coordinates/overlap/live_layers.py` busca na API só o retângulo da área e grava no banco como cache (upsert por `hash_id`), como o SICAR. Se a API cair, a análise usa o que já está gravado e mostra um aviso.
+
+### `state_layers/`
+
+Bases públicas dos órgãos ambientais dos outros estados, lidas direto das APIs (GeoServer/WFS e ArcGIS REST), uma tabela por tema com a UF e o órgão de cada feição. Dados pessoais (nome de pessoa, CPF/CNPJ, telefone, e-mail) não são gravados.
+
+- `models.py`: `StateEmbargo` (embargos de GO, MS, MG, SC, ES, RO, MT e CE), `StateSuppressionAuthorization` (ASV, autorizações de desmate e exploração florestal de GO, MS, MG, SP, BA, MT, RO e PR), `StateConservationUnit` (UCs estaduais de GO, DF, MS, MG, SP, PR, PA, MT, RO, AM, BA, PB e ES) e `StateDeforestationAlert` (Harpia da BA, alertas do IBRAM-DF e Lista de Desmatamento Ilegal do PA).
+- `sources.py`: catálogo das camadas (endereço, filtro e mapeamento de campos). A SEMA-MT exige a `authkey` pública que ela divulga no site (`SEMA_MT_AUTHKEY` no settings).
+- `tasks/importers.py`: atualiza camada por camada; a que falhar mantém os dados antigos. Reprocessados toda quarta pelo Celery Beat (migração `0002`).
+- `services/formatters.py`: formatadores das bases.
 
 ### `seplan/`
 

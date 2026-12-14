@@ -26,9 +26,8 @@ class IndigenousAreaImporter(BulkShapefileImporter):
         response.raise_for_status()
         with tempfile.NamedTemporaryFile(suffix=".gpkg", delete=False) as tmp:
             tmp.write(response.content)
-        df = gpd.read_file(tmp.name)
-        # Só as terras do Tocantins (a UF pode vir composta, ex.: "TO,PA").
-        return df[df["uf_sigla"].fillna("").str.split(",").apply(lambda ufs: "TO" in ufs)]
+        # Brasil inteiro (~700 terras): a análise atende imóveis de qualquer estado.
+        return gpd.read_file(tmp.name)
 
     def format_fields(self, row):
         return {

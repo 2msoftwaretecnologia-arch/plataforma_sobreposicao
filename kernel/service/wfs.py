@@ -10,22 +10,32 @@ PAGE_SIZE = 5000
 TIMEOUT = 300
 
 
-def fetch_wfs(url, type_name, cql_filter=None, properties=None, sort_by=None):
+def fetch_wfs(url, type_name, cql_filter=None, properties=None, sort_by=None,
+              extra_params=None, page_size=PAGE_SIZE, bbox=None, allow_empty=False, paged=True):
     """Baixa uma camada de um GeoServer via WFS 2.0 (GeoJSON), em páginas, já
     em SIRGAS 2000. Usado pelas bases que vêm de API em vez de shapefile
-    (PRODES do INPE, Zoneamento do Geoportal SEPLAN-TO).
+    (PRODES do INPE, Zoneamento do Geoportal SEPLAN-TO, bases estaduais).
 
     `sort_by` deixa a paginação estável (o GeoServer exige ordenação para
-    paginar sem repetir/pular feições)."""
+    paginar sem repetir/pular feições). `extra_params` vai em toda
+    requisição (ex.: a `authkey` pública da SEMA-MT). `bbox` (xmin, ymin,
+    xmax, ymax, em lon/lat) restringe ao retângulo; não combina com
+    `cql_filter` (o GeoServer recusa os dois juntos). `paged=False` para
+    camadas que recusam `startIndex` (views sem chave, ex.: DataGEO-SP):
+    uma requisição só, com até `page_size` feições."""
     params = {
+        **(extra_params or {}),
         "service": "WFS",
         "version": "2.0.0",
         "request": "GetFeature",
         "typeNames": type_name,
         "outputFormat": "application/json",
         "srsName": f"EPSG:{SRID}",
-        "count": PAGE_SIZE,
+        "count": page_size,
     }
+    if bbox:
+        # Com "EPSG:" o GeoServer lê o bbox em lon/lat (com o URN seria lat/lon).
+        params["bbox"] = ",".join(str(v) for v in bbox) + f",EPSG:{SRID}"
     if cql_filter:
         params["CQL_FILTER"] = cql_filter
     if properties:
@@ -36,17 +46,24 @@ def fetch_wfs(url, type_name, cql_filter=None, properties=None, sort_by=None):
     session = requests.Session()
     frames, start = [], 0
     while True:
-        response = session.get(url, params={**params, "startIndex": start}, timeout=TIMEOUT)
+        page_params = {**params, "startIndex": start} if paged else params
+        response = session.get(url, params=page_params, timeout=TIMEOUT)
         response.raise_for_status()
         features = response.json().get("features", [])
         if not features:
             break
         # GeoJSON é sempre longitude/latitude, na projeção pedida em srsName.
         frames.append(gpd.GeoDataFrame.from_features(features, crs=f"EPSG:{SRID}"))
-        if len(features) < PAGE_SIZE:
+        if not paged:
+            if len(features) >= page_size:
+                raise ValueError(f"A camada {type_name} passou de {page_size} feições e não aceita paginação.")
             break
-        start += PAGE_SIZE
+        if len(features) < page_size:
+            break
+        start += page_size
     if not frames:
+        if allow_empty:
+            return gpd.GeoDataFrame({"geometry": []}, geometry="geometry", crs=f"EPSG:{SRID}")
         raise ValueError(f"A API não retornou dados da camada {type_name}.")
     return gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), crs=f"EPSG:{SRID}")
 

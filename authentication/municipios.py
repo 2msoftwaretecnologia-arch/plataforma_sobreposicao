@@ -51,6 +51,12 @@ def todos():
     return [(codigo, nome) for codigo, (nome, _) in _indice().items()]
 
 
+def nome_municipio(codigo):
+    """Só o nome ("Palmas"); código desconhecido volta vazio."""
+    item = _indice().get(str(codigo or '').strip())
+    return item[0] if item else ''
+
+
 def uf_de(codigo):
     item = _indice().get(codigo)
     return item[1] if item else ''

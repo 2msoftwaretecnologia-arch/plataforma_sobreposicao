@@ -49,6 +49,18 @@ from deforestation_fires.services.formatter.mpto_formatters import (
     MptoDeforestationClassificationFormatter,
     MptoPropertyAlertHistoryFormatter,
 )
+from state_layers.models import (
+    StateEmbargo,
+    StateSuppressionAuthorization,
+    StateConservationUnit,
+    StateDeforestationAlert,
+)
+from state_layers.services.formatters import (
+    StateEmbargoFormatter,
+    StateSuppressionAuthorizationFormatter,
+    StateConservationUnitFormatter,
+    StateDeforestationAlertFormatter,
+)
 from seplan.models import Ipuca, Highways
 from seplan.services.formatter.ipuca import IpucaFormatter
 from seplan.services.formatter.Highways import HighwaysFormatter
@@ -116,6 +128,10 @@ class FormatterRegister:
             MptoRealTimeAlert: MptoRealTimeAlertFormatter(),
             MptoDeforestationClassification: MptoDeforestationClassificationFormatter(),
             MptoPropertyAlertHistory: MptoPropertyAlertHistoryFormatter(),
+            StateEmbargo: StateEmbargoFormatter(),
+            StateSuppressionAuthorization: StateSuppressionAuthorizationFormatter(),
+            StateConservationUnit: StateConservationUnitFormatter(),
+            StateDeforestationAlert: StateDeforestationAlertFormatter(),
             Ipuca: IpucaFormatter(),
             Highways: HighwaysFormatter(),
         }
