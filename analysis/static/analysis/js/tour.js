@@ -153,7 +153,8 @@
                 {
                     alvo: '#ex_search',
                     titulo: 'Vá direto a um lugar',
-                    texto: '<p>Digite um <strong>município</strong>, um <strong>número do CAR</strong> ou uma <strong>coordenada</strong> (graus decimais, graus/minutos/segundos ou UTM) e clique em <strong>Ir</strong>. O mapa voa até lá.</p>'
+                    texto: '<p>Digite um <strong>município</strong>, um <strong>número do CAR</strong> ou uma <strong>coordenada</strong> (graus decimais, graus/minutos/segundos ou UTM) e clique em <strong>Ir</strong>. O mapa voa até lá.</p>' +
+                        '<p>No município, o mapa desenha o <strong>limite oficial do IBGE</strong> (qualquer estado), que você pode guardar nos desenhos ou analisar.</p>'
                 },
                 {
                     alvo: '.ex-tools',

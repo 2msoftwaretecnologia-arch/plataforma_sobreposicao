@@ -9,7 +9,8 @@
  *    com área, perímetro e distância;
  *  - a aba "Desenhos" do painel: lista dos desenhos (ficam guardados no
  *    navegador), importar arquivo, baixar KML e a camada opcional do CAR;
- *  - a busca "Ir para" (município, coordenada ou número do CAR);
+ *  - a busca "Ir para" (município de qualquer estado, com o limite do
+ *    IBGE, coordenada ou número do CAR);
  *  - a análise de propriedade, opcional: a gaveta com o formulário
  *    (upload.js) e o botão "Analisar esta área" de cada polígono desenhado.
  */
@@ -1527,6 +1528,132 @@
         return i >= 0 ? cities[i] : null;
     }
 
+    // ----- Municípios do Brasil (IBGE) -----
+    // A lista (código, nome, UF) é um arquivo estático gerado da API de
+    // Localidades (manage.py atualizar_municipios_ibge). O limite vem na hora
+    // da API de Malhas do IBGE; se ela falhar, do WFS da Base Cartográfica
+    // 1:250.000. As duas aceitam chamada direto do navegador (CORS liberado).
+    var MALHA_URL = 'https://servicodados.ibge.gov.br/api/v3/malhas/municipios/{id}?formato=application/vnd.geo%2Bjson&qualidade=maxima';
+    var MALHA_WFS_URL = 'https://geoservicos.ibge.gov.br/geoserver/wfs?service=WFS&version=1.1.0&request=GetFeature' +
+        '&typeName=CCAR:BC250_2025_lml_municipio_a&outputFormat=application/json&CQL_FILTER=geocodigo%3D%27{id}%27';
+    var municipios = [];     // { codigo, nome, uf, label, key }
+    var boundaryCache = {};  // código IBGE → Promise<geometry>
+    var muniSeq = 0;
+
+    function muniLabel(m) { return m.nome + ' - ' + m.uf; }
+
+    function loadMunicipios() {
+        if (!cfg.municipiosUrl || !global.fetch) return Promise.resolve([]);
+        return fetch(cfg.municipiosUrl)
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .then(function (list) {
+                municipios = (list || []).map(function (m) {
+                    var item = { codigo: m[0], nome: m[1], uf: m[2] };
+                    item.label = muniLabel(item);
+                    item.key = norm(item.nome);
+                    return item;
+                });
+                return municipios;
+            })
+            .catch(function () { return []; });
+    }
+
+    /**
+     * Município digitado: "Palmas", "Palmas - TO", "Palmas/TO", "Palmas TO".
+     * Devolve { found } ou { options } (mais de um com esse nome) ou null.
+     */
+    function findMunicipio(text) {
+        var raw = String(text || '').trim();
+        if (!raw || !municipios.length) return null;
+        var name = raw, uf = '';
+        var m = raw.match(/^(.+?)\s*(?:[-\/,(]\s*|\s+)([A-Za-z]{2})\)?$/);
+        if (m && municipios.some(function (x) { return x.uf === m[2].toUpperCase(); }) &&
+            !municipios.some(function (x) { return x.key === norm(raw); })) {
+            name = m[1];
+            uf = m[2].toUpperCase();
+        }
+        var q = norm(name);
+        var pool = uf ? municipios.filter(function (x) { return x.uf === uf; }) : municipios;
+        var hits = pool.filter(function (x) { return x.key === q; });
+        if (!hits.length) hits = pool.filter(function (x) { return x.key.indexOf(q) === 0; });
+        if (!hits.length && q.length >= 3) hits = pool.filter(function (x) { return x.key.indexOf(q) >= 0; });
+        if (!hits.length) return null;
+        if (hits.length > 1) {
+            // Nome repetido: fica o da região de atuação, se só um for dela.
+            var focus = hits.filter(function (x) { return FOCUS_UFS.indexOf(x.uf) >= 0; });
+            if (focus.length === 1) hits = focus;
+        }
+        return hits.length === 1 ? { found: hits[0] } : { options: hits };
+    }
+
+    function toMultiPolygon(features) {
+        var polys = [];
+        (features || []).forEach(function (f) {
+            if (f && f.geometry) polys = polys.concat(polygonsOf(f.geometry));
+        });
+        if (!polys.length) return null;
+        return polys.length === 1 ? cleanGeometry({ type: 'Polygon', coordinates: polys[0] })
+            : { type: 'MultiPolygon', coordinates: polys };
+    }
+
+    function fetchFeatures(url) {
+        return fetch(url).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        }).then(function (data) {
+            var geometry = toMultiPolygon(data && data.features);
+            if (!geometry) throw new Error('sem geometria');
+            return geometry;
+        });
+    }
+
+    function municipioBoundary(m) {
+        if (!boundaryCache[m.codigo]) {
+            boundaryCache[m.codigo] = fetchFeatures(MALHA_URL.replace('{id}', m.codigo))
+                .catch(function () { return fetchFeatures(MALHA_WFS_URL.replace('{id}', m.codigo)); });
+            boundaryCache[m.codigo].catch(function () { delete boundaryCache[m.codigo]; });
+        }
+        return boundaryCache[m.codigo];
+    }
+
+    function municipioPopup(m, geometry, layer) {
+        var name = 'Município de ' + muniLabel(m);
+        var box = el('div', 'ex-popup');
+        el('span', 'ex-popup-kicker', box, 'Município · limite do IBGE');
+        el('strong', 'ex-popup-title', box, muniLabel(m));
+        el('div', 'ex-popup-meta', box, measureText(geometry));
+        var actions = el('div', 'ex-popup-actions', box);
+        popupButton(actions, 'Guardar nos meus desenhos', 'is-primary', function () {
+            map.closePopup();
+            clearHighlight();
+            var item = addItem(geometry, { name: name });
+            if (item) { panel.open('lugares'); flashRow(item); }
+        });
+        popupButton(actions, 'Analisar este município', '', function () {
+            analyzeItem({ name: name, measure: measureText(geometry), color: GOLD, geometry: geometry });
+        });
+        L.popup({ maxWidth: 340 }).setLatLng(layer.getBounds().getCenter()).setContent(box).openOn(map);
+    }
+
+    function goToMunicipio(m) {
+        var seq = ++muniSeq;
+        say('Buscando o limite de ' + muniLabel(m) + ' no IBGE…', 'loading');
+        municipioBoundary(m).then(function (geometry) {
+            if (seq !== muniSeq) return;
+            say('');
+            var layer = showHighlight([{ type: 'Feature', geometry: geometry }], {
+                label: muniLabel(m), area: measureText(geometry).split(' · ')[0], maxZoom: 14
+            });
+            municipioPopup(m, geometry, layer);
+        }).catch(function () {
+            if (seq !== muniSeq) return;
+            // Sem o IBGE: no Tocantins ainda dá para ir até a sede.
+            var city = m.uf === 'TO' ? findCity(m.nome) : null;
+            if (city && norm(city.nome) === m.key) map.setView([city.lat, city.lon], 12);
+            say('O IBGE não respondeu e o limite de ' + muniLabel(m) + ' não pôde ser desenhado. Tente de novo em instantes.', 'warn');
+        });
+    }
+
     function goToCar(car) {
         say('Procurando o imóvel…', 'loading');
         locator.locate({ mode: 'car', car: car }).then(function (target) {
@@ -1571,19 +1698,35 @@
         var parsed = locator.parsePoint(text);
         if (parsed && parsed.point) { goToPoint(parsed.point[0], parsed.point[1]); return; }
         if (parsed && parsed.error) { say(parsed.error, 'warn'); return; }
-        var city = findCity(text);
+        var muni = findMunicipio(text);
+        if (muni && muni.found) { goToMunicipio(muni.found); return; }
+        if (muni && muni.options) {
+            var shown = muni.options.slice(0, 6).map(function (x) { return x.label; }).join(' · ');
+            say('Há ' + muni.options.length + ' municípios com esse nome: ' + shown +
+                (muni.options.length > 6 ? ' …' : '') + '. Escolha na lista ou digite com a UF (ex.: Bonito - MS).', 'warn');
+            return;
+        }
+        // Lista do IBGE fora do ar: os municípios do Tocantins ainda levam até a sede.
+        var city = !municipios.length && findCity(text);
         if (city) {
             say('');
             map.setView([city.lat, city.lon], 12);
             return;
         }
-        say('Não achei. Digite um município do Tocantins, um número do CAR ou uma coordenada: -10.18, -48.33 · 10°11\'30"S 48°20\'10"W · UTM 785123 8876543.', 'warn');
+        say('Não achei. Digite um município (ex.: Palmas - TO), um número do CAR ou uma coordenada: -10.18, -48.33 · 10°11\'30"S 48°20\'10"W · UTM 785123 8876543.', 'warn');
     }
 
     if (searchForm) {
         var datalist = doc.getElementById('ex_cities');
-        cities.slice().sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); }).forEach(function (c) {
-            el('option', '', datalist).value = c.nome;
+        function fillDatalist(labels) {
+            datalist.textContent = '';
+            labels.sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); }).forEach(function (label) {
+                el('option', '', datalist).value = label;
+            });
+        }
+        fillDatalist(cities.map(function (c) { return c.nome; }));
+        loadMunicipios().then(function (list) {
+            if (list.length) fillDatalist(list.map(function (m) { return m.label; }));
         });
         searchForm.addEventListener('submit', function (e) {
             e.preventDefault();
@@ -1591,7 +1734,11 @@
         });
         // Escolher um município da lista já leva até ele.
         searchInput.addEventListener('change', function () {
-            if (cities.some(function (c) { return c.nome === searchInput.value; })) runSearch(searchInput.value);
+            var value = searchInput.value;
+            var listed = municipios.length
+                ? municipios.some(function (m) { return m.label === value; })
+                : cities.some(function (c) { return c.nome === value; });
+            if (listed) runSearch(value);
         });
     }
 
