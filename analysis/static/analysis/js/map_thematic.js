@@ -437,7 +437,11 @@
                 }
                 updateStatus();
             }
-            check.addEventListener('change', function () { apply(); notify(); });
+            check.addEventListener('change', function () {
+                apply();
+                notify();
+                if (check.checked && global.registrarUso) global.registrarUso('tematica', item.name);
+            });
             if (select) {
                 select.addEventListener('change', function () {
                     if (layer && item.select) item.select(layer, select.value);

@@ -1,5 +1,8 @@
 from django.contrib.auth.decorators import login_required
 from django.urls import path
+
+from control_panel.usage import registrar_uso_view
+
 from . import views
 
 urlpatterns = [
@@ -7,6 +10,8 @@ urlpatterns = [
     # login, o mapa com o formulário de análise (ver `views.home`).
     path('', views.home, name='upload_zip_car'),
     path('conheca/', views.landing, name='landing'),
+    # O que o navegador registra do uso (troca de satélite etc.), para o painel.
+    path('uso/', login_required(registrar_uso_view), name='registrar_uso'),
     path('report/print/', login_required(views.ReportPrintView.as_view()), name='report_print'),
     path('mapa/compor/', login_required(views.MapComposerView.as_view()), name='compor_mapa'),
     path('report/linha-do-tempo/',login_required(views.ReportTimelineView.as_view()), name='report_timeline'),

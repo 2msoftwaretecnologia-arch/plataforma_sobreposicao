@@ -138,6 +138,13 @@ class ApaSemUnidadeTests(SimpleTestCase):
         self.assertIn("NOT", sql)
         self.assertIn("sem unidade", sql)
 
+    def test_uc_sem_unidade_nao_entra_na_sobreposicao(self):
+        from naturatins.models import ConservationUnits
+
+        sql = self._sql(ConservationUnits)
+        self.assertIn("NOT", sql)
+        self.assertIn("sem unidade", sql)
+
     def test_outras_camadas_nao_sao_filtradas(self):
         from environmental_layers.models import ZoningArea
 

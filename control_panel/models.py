@@ -1,4 +1,5 @@
 from pickle import TRUE
+from django.conf import settings
 from django.db import models
 
 
@@ -283,3 +284,29 @@ class LayerUpdate(models.Model):
 
     def __str__(self):
         return f"{self.modelo} ({self.finished_at:%d/%m/%Y %H:%M})"
+
+
+class UsageEvent(models.Model):
+    """Uma ação de um usuário na plataforma (trocar o satélite do mapa, abrir o
+    relatório, baixar um arquivo...), para a tela de Buscas do painel mostrar o
+    que as pessoas mais usam. As buscas em si ficam em `SearchHistory`.
+
+    Gravado por `usage.registrar`, que conta repetições seguidas da mesma ação
+    uma vez só (ver `usage.DEDUP_SECONDS`)."""
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='usage_events',
+    )
+    acao = models.CharField(max_length=40)
+    detalhe = models.CharField(max_length=80, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = 'tb_uso_plataforma'
+        verbose_name = "Uso da plataforma"
+        verbose_name_plural = "Uso da plataforma"
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['acao', 'created_at'], name='idx_uso_acao_data')]
+
+    def __str__(self):
+        return f"{self.acao} {self.detalhe} ({self.created_at:%d/%m/%Y %H:%M})".replace('  ', ' ')

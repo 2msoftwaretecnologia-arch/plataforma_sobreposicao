@@ -1502,6 +1502,19 @@ class ReportApaSemUnidadeTests(SimpleTestCase):
             report_service.build_report_context(data)
         self.assertEqual(data['resultado']['resultados_por_base'][0]['areas_encontradas'], [])
 
+    def test_uc_sem_unidade_salva_antes_nao_acende_area_protegida(self):
+        from analysis.services.view_services import report_service
+
+        data = {'resultado': {'tamanho_area': 100.0, 'resultados_por_base': [{
+            'nome_base': 'Base de Dados de Unidades de Conservação',
+            'areas_encontradas': [{'unit': 'sem unidade', 'domain': 'sem unidade', 'area': 100.0,
+                                   'item_info': 'Unidades de Conservação: sem unidade - sem unidade'}],
+        }]}}
+        ctx = report_service.build_report_context(data, com_uso_solo=False)
+        self.assertEqual(data['resultado']['resultados_por_base'][0]['areas_encontradas'], [])
+        protegida = next(c for c in ctx['checklist'] if 'área protegida' in c['pergunta'])
+        self.assertEqual(protegida['status'], 'ok')
+
 
 class MapComposerTests(SimpleTestCase):
     """Página "Compor mapa": textos iniciais da folha e o template."""

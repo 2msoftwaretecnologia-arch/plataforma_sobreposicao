@@ -1241,3 +1241,67 @@ a.st-refresh { text-decoration: none; }
     .d-slice, .st-period a, .st-refresh, .st-legend li, .st-table-list tr.d-row { transition: none; }
     .d-slice.is-active { transform: none; }
 }
+
+/* ---------- Uso da plataforma (Buscas) ---------- */
+.ux-heading {
+    margin: 26px 0 14px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--ink);
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.ux-heading:first-of-type { margin-top: 8px; }
+.ux-heading small { font-size: 0.78rem; font-weight: 500; color: var(--ink-3); }
+.ux-kpi-text { font-size: 1.15rem; line-height: 1.25; min-height: 1.65rem; }
+.ux-subhead { margin-top: 18px; }
+
+.ux-feats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 18px; }
+.ux-feats li {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px;
+    border-radius: 12px;
+}
+.ux-feats li:hover { background: #f4f6fa; }
+.ux-feats .us-ring::before { inset: 7px; }
+.ux-feats .us-ring > span { font-size: 0.7rem; }
+.ux-feats .us-delta { font-size: 0.7rem; padding: 2px 7px; white-space: nowrap; }
+.us-delta.flat { background: #f1f4f9; color: var(--ink-3); }
+.ux-feat-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #eef4fd;
+    color: var(--accent);
+}
+.ux-feat-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.ux-sat-pill {
+    --sat: var(--series-1);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--sat) 75%, #000);
+    background: color-mix(in srgb, var(--sat) 14%, var(--surface));
+}
+.ux-sat-pill small { font-weight: 500; opacity: .8; }
+
+@media (max-width: 1180px) {
+    .ux-feats { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+    .ux-feats li { grid-template-columns: 32px minmax(0, 1fr) auto; }
+    .ux-feats .us-delta, .ux-feats .ux-nodelta { display: none; }
+}

@@ -6,7 +6,7 @@
 {% block body_class %}viz-page searches-page access-management-page{% endblock %}
 
 {% block content %}
-<link rel="stylesheet" href="{% static 'control_panel/css/charts.css' %}">
+<link rel="stylesheet" href="{% static 'control_panel/css/charts.css' %}?v=20261214">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 <div class="st-header">
@@ -23,6 +23,161 @@
         {% endfor %}
     </nav>
 </div>
+
+
+{# ---------- Uso da plataforma (usage_stats.py) ---------- #}
+<h2 class="ux-heading" id="uso">Uso da plataforma <small>clientes, sem contar a equipe</small></h2>
+
+{% if not uso.eventos_ok %}
+<p class="sx-note">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    O registro de satélites, relatórios, downloads e demais ações começa quando a atualização for publicada.
+    Por enquanto aparecem só buscas, lotes, assistente e suporte, que já tinham histórico.
+</p>
+{% elif uso.desde %}
+<p class="sx-note">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    Satélites, relatórios, downloads e demais ações são registrados desde {{ uso.desde|date:"d/m/Y" }};
+    buscas, lotes, assistente e suporte têm o histórico completo. Repetir a mesma ação em 10 minutos conta uma vez.
+</p>
+{% endif %}
+
+<div class="us-kpis">
+    <section class="st-card st-kpi us-kpi-ring">
+        <span class="st-kpi-label">Pessoas ativas</span>
+        <div class="us-kpi-row">
+            <div>
+                <span class="st-kpi-value">{{ uso.ativos }}</span>
+                <span class="st-kpi-foot">de {{ uso.clientes }} cliente{{ uso.clientes|pluralize }} cadastrado{{ uso.clientes|pluralize }}</span>
+            </div>
+            <span class="us-ring" style="--p: {{ uso.ativos_css }}; --ring: var(--series-1)" aria-label="{{ uso.ativos_pct }} ativos"><span>{{ uso.ativos_pct }}</span></span>
+        </div>
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">O que mais fazem</span>
+        <span class="st-kpi-value ux-kpi-text">{{ uso.top.label|default:"—" }}</span>
+        <span class="st-kpi-foot">{% if uso.top %}{{ uso.top.pessoas }} pessoa{{ uso.top.pessoas|pluralize }} · {{ uso.top.count }} vez{{ uso.top.n|pluralize:"es" }}{% else %}nada no período{% endif %}</span>
+    </section>
+
+    <section class="st-card st-kpi us-kpi-ring">
+        <span class="st-kpi-label">Usam imagens de satélite</span>
+        <div class="us-kpi-row">
+            <div>
+                <span class="st-kpi-value">{{ uso.sat_pessoas }}</span>
+                <span class="st-kpi-foot">das pessoas ativas</span>
+            </div>
+            <span class="us-ring" style="--p: {{ uso.sat_pessoas_css }}; --ring: var(--series-3)" aria-label="{{ uso.sat_pessoas_pct }}"><span>{{ uso.sat_pessoas_pct }}</span></span>
+        </div>
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Satélite favorito</span>
+        <span class="st-kpi-value ux-kpi-text">{{ uso.sat_favorito|default:"—" }}</span>
+        <span class="st-kpi-foot">{% if uso.sat_favorito %}{{ uso.sat_favorito_pct }} das escolhas de imagem{% else %}nenhuma troca de imagem no período{% endif %}</span>
+    </section>
+
+    <section class="st-card st-kpi">
+        <span class="st-kpi-label">Tela preferida</span>
+        <span class="st-kpi-value ux-kpi-text">{{ uso.tela_top.label|default:"—" }}</span>
+        <span class="st-kpi-foot">{% if uso.tela_top %}{{ uso.tela_top.share }} das visitas · {{ uso.tela_top.pessoas }} pessoa{{ uso.tela_top.pessoas|pluralize }}{% else %}sem visitas registradas{% endif %}</span>
+    </section>
+</div>
+
+<div class="st-grid st-grid-wide">
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>O que as pessoas mais fazem</h2>
+            <span class="st-card-note">Anel: % das pessoas ativas que usaram{% if periodo != 'tudo' %} · seta: comparação com os {{ periodo_label }} anteriores{% endif %}</span>
+        </div>
+        {% if uso.recursos %}
+        <ol class="ux-feats">
+            {% for r in uso.recursos %}
+            <li>
+                <span class="ux-feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="{{ r.icon }}"/></svg></span>
+                <span class="sx-base-text">
+                    <strong>{{ r.label }}</strong>
+                    <small>{{ r.pessoas }} pessoa{{ r.pessoas|pluralize }} · {{ r.count }} vez{{ r.n|pluralize:"es" }}</small>
+                </span>
+                {% if r.delta %}<span class="us-delta {{ r.delta.dir }}" title="Comparado ao período anterior">{{ r.delta.texto }}</span>{% else %}<span class="ux-nodelta"></span>{% endif %}
+                <span class="us-ring" style="--p: {{ r.alcance_css }}; --ring: var(--series-1); --size: 50px" aria-label="{{ r.alcance }} das pessoas ativas"><span>{{ r.alcance }}</span></span>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+            <p class="st-empty">Nenhuma atividade de clientes no período.</p>
+        {% endif %}
+    </section>
+
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Satélites mais usados</h2>
+            <span class="st-card-note">Trocas de imagem no mapa · o Esri é o padrão ao abrir</span>
+        </div>
+        {% if uso.sat_donut %}
+            {% include 'control_panel/partials/storage_donut.html' with donut=uso.sat_donut center_value=uso.sat_total center_label="escolhas" donut_id="donut-satelites" %}
+        {% else %}
+            <p class="st-empty">Nenhuma troca de imagem de satélite no período.</p>
+        {% endif %}
+    </section>
+</div>
+
+{% if uso.usuarios_sat or uso.versoes %}
+<div class="st-grid st-grid-wide">
+    <section class="st-card">
+        <div class="st-card-head">
+            <h2>Quem mais usa imagens de satélite</h2>
+            <span class="st-card-note">Satélite preferido de cada pessoa</span>
+        </div>
+        {% if uso.usuarios_sat %}
+        <ol class="us-top">
+            {% for u in uso.usuarios_sat %}
+            <li>
+                <span class="us-rank">{{ forloop.counter }}</span>
+                <span class="us-avatar" style="--av: {{ u.color }}" aria-hidden="true">{{ u.initial }}</span>
+                <span class="us-top-text">
+                    <strong>{{ u.username }}</strong>
+                    <small>{{ u.n }} troca{{ u.n|pluralize }} · {{ u.satelites }} satélite{{ u.satelites|pluralize }} diferente{{ u.satelites|pluralize }}</small>
+                </span>
+                <span class="ux-sat-pill" style="--sat: {{ u.fav_color }}">{{ u.favorito }} <small>{{ u.favorito_pct }}</small></span>
+            </li>
+            {% endfor %}
+        </ol>
+        {% else %}
+            <p class="st-empty">Ninguém trocou de imagem no período.</p>
+        {% endif %}
+    </section>
+
+    <section class="st-card">
+        <div class="st-card-head"><h2>Imagens mais escolhidas</h2><span class="st-card-note">Por versão</span></div>
+        <ol class="sx-rank">
+            {% for v in uso.versoes %}
+            <li>
+                <span class="us-rank">{{ forloop.counter }}</span>
+                <span class="sx-rank-name">{{ v.label }}</span>
+                <span class="sx-rank-num"><strong>{{ v.count }}</strong><small>{{ v.pessoas }} pessoa{{ v.pessoas|pluralize }}</small></span>
+                <span class="us-ring us-ring-sm" style="--p: {{ v.share_css }}; --ring: {{ v.color }}" aria-hidden="true"></span>
+            </li>
+            {% endfor %}
+        </ol>
+        {% if uso.tematicas %}
+        <div class="st-card-head ux-subhead"><h2>Camadas temáticas mais ligadas</h2></div>
+        <ol class="sx-rank">
+            {% for t in uso.tematicas %}
+            <li>
+                <span class="us-rank">{{ forloop.counter }}</span>
+                <span class="sx-rank-name">{{ t.label }}</span>
+                <span class="sx-rank-num"><strong>{{ t.count }}</strong><small>{{ t.pessoas }} pessoa{{ t.pessoas|pluralize }}</small></span>
+                <span class="us-ring us-ring-sm" style="--p: {{ t.share_css }}; --ring: var(--series-6)" aria-hidden="true"></span>
+            </li>
+            {% endfor %}
+        </ol>
+        {% endif %}
+    </section>
+</div>
+{% endif %}
+
+<h2 class="ux-heading">Buscas de sobreposição</h2>
 
 {% if stats.faltando %}
 <p class="sx-note">

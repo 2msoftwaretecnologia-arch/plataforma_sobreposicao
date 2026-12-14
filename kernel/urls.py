@@ -17,6 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 
+from analysis import views_api
 from mcp_connector.oauth_views import authorization_server_metadata
 
 urlpatterns = [
@@ -29,5 +30,7 @@ urlpatterns = [
     path('.well-known/oauth-authorization-server', authorization_server_metadata,
          name='oauth_authorization_server_metadata'),
     path('conector/', include('mcp_connector.urls')),
+    # Veredito de área para sistemas externos (chave em VEREDITO_API_TOKEN).
+    path('api/veredito/', views_api.veredito, name='api_veredito'),
     path('', include('analysis.urls')),
 ]

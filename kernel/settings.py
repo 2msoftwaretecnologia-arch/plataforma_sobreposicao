@@ -111,6 +111,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'authentication.middleware.OnboardingRequiredMiddleware',
+    'control_panel.usage.UsageTrackingMiddleware',
 ]
 
 LOGIN_URL = 'authentication:login'
@@ -301,6 +302,12 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 CRM2M_URL = config('CRM2M_URL', default='').strip().rstrip('/')
 CRM2M_TOKEN = config('CRM2M_TOKEN', default='').strip()
 CRM2M_TIMEOUT = config('CRM2M_TIMEOUT', default=8, cast=int)
+
+# API de veredito (analysis/views_api.py): o CRM da Agropassos manda os
+# imóveis da carteira e recebe se a área tem problema. Sem chave, a API fica
+# desligada. O usuário define as bases liberadas (use um usuário da equipe).
+VEREDITO_API_TOKEN = config('VEREDITO_API_TOKEN', default='').strip()
+VEREDITO_API_USER = config('VEREDITO_API_USER', default='').strip()
 
 CELERY_BROKER_URL = config('CELERY_BROKER_URL', default='amqp://guest:guest@localhost:5672//')
 CELERY_RESULT_BACKEND = config('CELERY_RESULT_BACKEND', default='django-db')

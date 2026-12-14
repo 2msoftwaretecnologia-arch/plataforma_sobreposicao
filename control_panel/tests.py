@@ -214,3 +214,99 @@ class BaseStatsTests(SimpleTestCase):
         self.assertEqual(labels[-1], 'Outras 3 bases')
         self.assertEqual([b['nome_curto'] for b in stats['conflito_rank']][:2], ['B8', 'B7'])
         self.assertNotIn('B0', [b['nome_curto'] for b in stats['conflito_rank']])
+
+
+from django.test import override_settings
+
+from . import usage
+
+LOCMEM = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache', 'LOCATION': 'uso-testes'}}
+
+
+@override_settings(CACHES=LOCMEM)
+class UsageRecordTests(SimpleTestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.user = SimpleNamespace(pk=7, is_authenticated=True)
+
+    @patch('control_panel.models.UsageEvent.objects')
+    def test_repeticao_em_10_minutos_conta_uma_vez(self, objects):
+        self.assertTrue(usage.registrar(self.user, 'satelite', 'Sentinel-2'))
+        self.assertFalse(usage.registrar(self.user, 'satelite', 'Sentinel-2'))
+        self.assertTrue(usage.registrar(self.user, 'satelite', 'CBERS-4A'))
+        self.assertEqual(objects.create.call_count, 2)
+
+    @patch('control_panel.models.UsageEvent.objects')
+    def test_ignora_anonimo_e_acao_desconhecida(self, objects):
+        self.assertFalse(usage.registrar(AnonymousUser(), 'satelite', 'Google'))
+        self.assertFalse(usage.registrar(self.user, 'qualquer', ''))
+        objects.create.assert_not_called()
+
+    @patch('control_panel.models.UsageEvent.objects')
+    def test_falha_no_banco_nao_propaga(self, objects):
+        objects.create.side_effect = RuntimeError('sem tabela')
+        self.assertFalse(usage.registrar(self.user, 'relatorio'))
+
+    @patch('control_panel.models.UsageEvent.objects')
+    def test_detalhe_limpo_e_cortado(self, objects):
+        usage.registrar(self.user, 'tematica', '  DETER \n ' + 'x' * 200)
+        detalhe = objects.create.call_args.kwargs['detalhe']
+        self.assertTrue(detalhe.startswith('DETER x'))
+        self.assertEqual(len(detalhe), 80)
+
+    def test_satelite_de(self):
+        self.assertEqual(usage.satelite_de('Esri Wayback'), 'Esri')
+        self.assertEqual(usage.satelite_de('Copernicus'), 'Sentinel-2')
+        self.assertEqual(usage.satelite_de('Landsat 9 especial'), 'Landsat')
+        self.assertEqual(usage.satelite_de('Satélite (Planet)'), 'Planet')
+        self.assertEqual(usage.satelite_de(''), 'Outro')
+
+
+@override_settings(CACHES=LOCMEM)
+class UsageViewTests(SimpleTestCase):
+    def post(self, body):
+        request = RequestFactory().post('/uso/', data=body, content_type='application/json')
+        request.user = SimpleNamespace(pk=3, is_authenticated=True)
+        request._dont_enforce_csrf_checks = True
+        return usage.registrar_uso_view(request)
+
+    @patch('control_panel.usage.registrar')
+    def test_aceita_acao_do_navegador(self, registrar):
+        self.assertEqual(self.post('{"acao": "satelite", "detalhe": "Google"}').status_code, 204)
+        registrar.assert_called_once()
+
+    @patch('control_panel.usage.registrar')
+    def test_recusa_acao_do_servidor_e_json_invalido(self, registrar):
+        self.assertEqual(self.post('{"acao": "relatorio"}').status_code, 400)
+        self.assertEqual(self.post('nao e json').status_code, 400)
+        self.assertEqual(self.post('[1, 2]').status_code, 400)
+        registrar.assert_not_called()
+
+
+class UsageMiddlewareTests(SimpleTestCase):
+    def run_mw(self, url_name, method='GET', status=200, query=''):
+        request = getattr(RequestFactory(), method.lower())('/x/' + query)
+        request.user = SimpleNamespace(pk=1, is_authenticated=True)
+        request.resolver_match = SimpleNamespace(url_name=url_name)
+        mw = usage.UsageTrackingMiddleware(lambda r: SimpleNamespace(status_code=status))
+        with patch('control_panel.usage.registrar') as registrar:
+            mw(request)
+        return registrar
+
+    def test_registra_rota_conhecida(self):
+        self.run_mw('report_print').assert_called_once_with(unittest_any_user(), 'relatorio', '')
+
+    def test_detalhe_do_download_da_base(self):
+        registrar = self.run_mw('download_base', query='?fmt=kml')
+        self.assertEqual(registrar.call_args.args[1:], ('download', 'Base em KML'))
+
+    def test_ignora_erro_metodo_e_rota_fora_da_lista(self):
+        self.run_mw('report_print', status=404).assert_not_called()
+        self.run_mw('localizacoes_kmz', method='GET').assert_not_called()
+        self.run_mw('imagery_google_tile').assert_not_called()
+
+
+def unittest_any_user():
+    from unittest.mock import ANY
+    return ANY

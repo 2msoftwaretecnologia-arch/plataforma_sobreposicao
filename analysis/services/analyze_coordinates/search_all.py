@@ -20,8 +20,11 @@ class SearchAll:
     - Tracking performance (timing each step)
     """
 
-    def __init__(self, user=None, progress=None):
+    def __init__(self, user=None, progress=None, layer_filter=None):
         self.user = user
+        # Recorte das bases cruzadas (ex.: só as que decidem o veredito, ver
+        # `veredito_service`); None cruza todas.
+        self.layer_filter = layer_filter
         # Andamento para a tela do mapa 3D (ver `analysis_progress`); None
         # nas demais chamadas.
         self.progress = progress
@@ -100,7 +103,10 @@ class SearchAll:
         """
         from control_panel.access_service import denied_layers
         denied = denied_layers(self.user)
-        return [layer for layer in self.formatters.formatters if layer.__name__ not in denied]
+        return [
+            layer for layer in self.formatters.formatters
+            if layer.__name__ not in denied and (self.layer_filter is None or self.layer_filter(layer))
+        ]
 
     def _run_pipeline(self, target, layers):
         """

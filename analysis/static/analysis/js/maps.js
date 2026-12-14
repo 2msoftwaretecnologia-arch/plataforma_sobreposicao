@@ -30,6 +30,21 @@
         return match ? decodeURIComponent(match[1]) : '';
     }
 
+    /**
+     * Conta para o painel (Buscas → "O que as pessoas fazem") uma ação feita
+     * no navegador: `acao` é uma das `ACOES_DO_NAVEGADOR` de
+     * control_panel/usage.py. Nunca atrapalha a tela: falhas são ignoradas.
+     */
+    global.registrarUso = function (acao, detalhe) {
+        try {
+            fetch(global.USO_URL || '/uso/', {
+                method: 'POST', credentials: 'same-origin', keepalive: true,
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken() },
+                body: JSON.stringify({ acao: acao, detalhe: detalhe || '' })
+            }).catch(function () {});
+        } catch (e) { /* sem fetch: não conta */ }
+    };
+
     // Landsat (USGS/NASA) no Living Atlas da Esri: Landsat 8/9 de 2013 em
     // diante (antes disso, só as épocas do Global Land Survey, que o seletor
     // esconde: 1984–2012 vem completo do Planetary Computer). Os anos do
@@ -1033,6 +1048,19 @@
             active = layer;
             swap(previous, layer);
             render();
+            registrarEscolha(layer);
+        }
+
+        // Satélite (versão) ou mapa de referência escolhido pela pessoa.
+        function registrarEscolha(layer) {
+            var nome = '';
+            cards.forEach(function (c) {
+                var v = c.family.variants.find(function (x) { return x.layer === layer; });
+                if (v) nome = v.name;
+            });
+            if (nome) return global.registrarUso('satelite', nome);
+            chips.forEach(function (c) { if (c.ref.layer === layer) nome = c.ref.name; });
+            if (nome) global.registrarUso('mapa_base', nome);
         }
 
         function render() {
@@ -2169,6 +2197,7 @@
         }
 
         function start() {
+            global.registrarUso('comparar');
             if (!map.getPane(COMPARE_PANE)) {
                 // Acima do mapa base (tilePane, 200), abaixo das temáticas (350).
                 map.createPane(COMPARE_PANE).style.zIndex = 300;
@@ -2684,6 +2713,7 @@
             var a = currentArea();
             if (busy || !exportable(base) || a.error) return;
             busy = true;
+            global.registrarUso('baixar_imagem', baseName);
             refresh();
             card.classList.add('is-busy');
             btnLabel.textContent = 'Preparando…';

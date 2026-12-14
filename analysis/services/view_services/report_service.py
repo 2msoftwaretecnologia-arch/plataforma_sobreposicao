@@ -549,15 +549,21 @@ def _mapas_uso_solo(propriedade_gj, uso_solo):
 
 
 def _apa_sem_unidade(item):
-    valores = (item.get('unidade'), item.get('classe'))
+    """Item "sem unidade" das bases de APAs (unidade/classe) ou de UCs (unit)."""
+    valores = (item.get('unidade'), item.get('classe'), item.get('unit'))
     if any((v or '').strip().lower() == 'sem unidade' for v in valores):
         return True
     # Se as colunas foram desligadas no painel, sobra só o texto descritivo.
-    return (item.get('item_info') or '').lower().startswith('apa: sem unidade')
+    info = (item.get('item_info') or '').lower()
+    return info.startswith(('apa: sem unidade', 'unidades de conservação: sem unidade'))
 
 
-def build_report_context(data):
-    """Enriquece `data` (resultado da análise) com tudo que o relatório precisa."""
+def build_report_context(data, com_uso_solo=True):
+    """Enriquece `data` (resultado da análise) com tudo que o relatório precisa.
+
+    `com_uso_solo=False` pula o comparativo do MapBiomas (baixa imagens pela
+    rede): usado pelo veredito rápido, que analisa muitas áreas seguidas.
+    """
     resultado = data.get('resultado') or {}
     demonstrativo = data.get('demonstrativo') or None
     recibo = data.get('recibo') or None
@@ -576,7 +582,7 @@ def build_report_context(data):
             ]
         # APA "sem unidade" é o resto do estado, fora de qualquer unidade. A
         # análise já não a devolve; isto cobre resultados salvos antes disso.
-        if base.get('nome_base') == 'Base de Dados de APAs':
+        if base.get('nome_base') in ('Base de Dados de APAs', 'Base de Dados de Unidades de Conservação'):
             base['areas_encontradas'] = [
                 item for item in base.get('areas_encontradas') or []
                 if not _apa_sem_unidade(item)
@@ -618,7 +624,7 @@ def build_report_context(data):
     sem_ocorrencia = [b for b in bases if not b.get('areas_encontradas')]
 
     rl = _reserva_legal(resultado, demonstrativo, recibo)
-    uso_solo = comparar_uso_solo(propriedade_gj, tamanho)
+    uso_solo = comparar_uso_solo(propriedade_gj, tamanho) if com_uso_solo else None
     checks = build_checklist(bases, rl, demonstrativo, recibo, uso_solo, limite)
     n_alertas = sum(1 for c in checks if c['status'] == ALERTA)
     n_atencao = sum(1 for c in checks if c['status'] == ATENCAO)

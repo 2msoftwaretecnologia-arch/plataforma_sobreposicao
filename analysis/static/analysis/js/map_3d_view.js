@@ -201,7 +201,10 @@
         el.subSelect.hidden = true;
         el.secSelect = create('select', 'm3d-select', el.imagery);
         el.secSelect.hidden = true;
-        el.imgSelect.addEventListener('change', function () { selectSource(el.imgSelect.value); });
+        el.imgSelect.addEventListener('change', function () {
+            selectSource(el.imgSelect.value);
+            if (global.registrarUso && state.source) global.registrarUso('satelite', state.source.name);
+        });
         el.periodSelect.addEventListener('change', function () {
             if (!state.source || !state.source.period) return;
             state.source.period.selected = el.periodSelect.value;
@@ -1557,6 +1560,7 @@
         });
         if (!overlays.length) return;
         state.overlays = overlays;
+        if (global.registrarUso) global.registrarUso('visao_3d', mode === 'full' ? 'Tela cheia' : 'Lado a lado');
 
         if (!state.built) buildDom();
         state.imagery = opts.imagery || state.imagery || {};

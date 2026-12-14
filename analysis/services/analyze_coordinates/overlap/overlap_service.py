@@ -4,14 +4,18 @@ from django.db.models import F, Q
 from car_system.models import SicarRecord
 from environmental_layers.models import EnvironmentalProtectionArea
 from kernel.service.utm import area_m2, utm_srid_for
+from naturatins.models import ConservationUnits
 
 MIN_INTER_AREA_HA = 0.001  # Descartar intersecções muito pequenas
 SICAR_FULL_OVERLAP_THRESHOLD = 98  # Descartar quando cobre ≥98% do polígono do SICAR
 
-# Registros que existem na camada mas não são sobreposição: na base de APAs,
-# os polígonos "sem unidade" são o resto do estado fora de qualquer unidade.
+# Registros que existem na camada mas não são sobreposição: nas bases de APAs
+# e de Unidades de Conservação, os polígonos "sem unidade" são o resto do
+# estado fora de qualquer unidade (antes, toda área do Tocantins aparecia
+# "dentro de área protegida — sem unidade").
 NOT_AN_OVERLAP = {
     EnvironmentalProtectionArea: Q(unit_name__iexact="sem unidade") | Q(class_group__iexact="sem unidade"),
+    ConservationUnits: Q(unit__iexact="sem unidade"),
 }
 
 

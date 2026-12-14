@@ -18,7 +18,7 @@ from analysis.services.view_services.result_map_formatter import format_data_map
 from kernel.utils import cached_model_count, reset_db
 
 from . import storage_charts as charts
-from . import base_stats, search_stats, user_stats, utils
+from . import base_stats, search_stats, usage_stats, user_stats, utils
 from .bases_config import BASES_CONFIG, get_bases_config, get_toggleable_fields
 from .column_toggle_service import get_active_map_for_layer, set_field_active
 from .layer_registry import LAYER_REGISTRY
@@ -207,6 +207,7 @@ def buscas_view(request):
 
     periodo_qs = SearchHistory.objects.filter(created_at__gte=inicio) if inicio else SearchHistory.objects.all()
     stats = search_stats.build_searches_dashboard(periodo_qs, dias, inicio, now)
+    uso = usage_stats.build_usage_dashboard(dias, inicio, now)
     page_facts, _ = search_stats.get_facts([b.pk for b in page_obj if b.sucesso])
     search_stats.decorate_rows(page_obj, page_facts, now)
 
@@ -218,6 +219,7 @@ def buscas_view(request):
         'page_obj': page_obj,
         'total_filtrado': paginator.count,
         'stats': stats,
+        'uso': uso,
         'filtros': filtros,
         'periodo': periodo,
         'periodo_label': search_stats.PERIODOS[periodo][0],
