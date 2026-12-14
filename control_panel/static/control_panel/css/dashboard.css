@@ -871,3 +871,17 @@ body {
     .access-management-page .table-card { padding: 12px; }
     .access-management-page .table-scroll { -webkit-overflow-scrolling: touch; }
 }
+
+/* Sidebar fixa: no computador fica parada enquanto o conteúdo rola. Se a
+   janela for baixa demais para ela, rola por dentro. No celular (≤ 760 px)
+   ela vira a barra do topo e rola junto com a página. */
+@media (min-width: 761px) {
+    .sidebar {
+        position: sticky;
+        top: 0;
+        align-self: flex-start;
+        height: 100vh;
+        height: 100dvh;
+        overflow-y: auto;
+    }
+}
