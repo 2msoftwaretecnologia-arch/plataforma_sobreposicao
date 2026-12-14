@@ -14,7 +14,7 @@
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/landing_page.css' %}?v=20261130b">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/results.css' %}?v=20261204">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/map_3d_view.css' %}">
-    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/results_workspace.css' %}?v=20261209">
+    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/results_workspace.css' %}?v=20261214">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link href='https://unpkg.com/leaflet-fullscreen@1.0.2/dist/leaflet.fullscreen.css' rel='stylesheet' />
 </head>
@@ -278,6 +278,11 @@
                         Sobreposições <b>{{ resultado.total_areas_com_sobreposicao|default:"0" }}</b>
                     </button>
                     {% endif %}
+                    {% if resultado.alvo_wkt and map_items %}
+                    <button type="button" class="ws-tab" role="tab" aria-selected="false" data-tab="entorno" title="O que existe em volta da área (não conta como sobreposição)">
+                        Entorno <b id="entorno_count" hidden></b>
+                    </button>
+                    {% endif %}
                     {% if demonstrativo %}
                     <button type="button" class="ws-tab{% if not resultado %} is-active{% endif %}" role="tab" aria-selected="{% if resultado %}false{% else %}true{% endif %}" data-tab="demonstrativo">Demonstrativo</button>
                     {% endif %}
@@ -290,6 +295,11 @@
             {% if resultado %}
             <div class="ws-pane" data-pane="sobreposicoes" role="tabpanel">
                 {% include "analysis/components/_resultados_por_base.html" %}
+            </div>
+            {% endif %}
+            {% if resultado.alvo_wkt and map_items %}
+            <div class="ws-pane" data-pane="entorno" role="tabpanel" hidden>
+                {% include "analysis/components/_entorno.html" %}
             </div>
             {% endif %}
             {% if demonstrativo %}
@@ -389,6 +399,9 @@
         });
         if (window.ResultsOverlaps) window.ResultsOverlaps.mapReady();
     </script>
+    {% if resultado.alvo_wkt %}
+    <script src="{% static 'analysis/js/results_entorno.js' %}?v=20261214"></script>
+    {% endif %}
     {% endif %}
 
     <!-- ===== Rodapé ===== -->

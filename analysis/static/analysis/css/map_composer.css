@@ -339,6 +339,14 @@ body.mc.is-exporting { cursor: progress; }
 
 #mc_overlay { position: absolute; z-index: 1; left: 0; top: 0; pointer-events: none; }
 
+/* Vista 3D (MapLibre) no lugar do Leaflet, mesma moldura. */
+#mc_map3d { position: absolute; z-index: 0; background: #dcdcd6; }
+#mc_map3d .maplibregl-canvas-container.maplibregl-interactive { cursor: grab; }
+#mc_map3d .maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
+
+/* Os blocos com display próprio (flex, grid) também somem com `hidden`. */
+.mc [hidden] { display: none !important; }
+
 /* ---- Sem mapa ---- */
 .mc-empty {
   max-width: 520px;

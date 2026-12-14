@@ -926,3 +926,96 @@
   .ov-locate,
   .rh-btn { transition: none; }
 }
+
+/* ======================================================================
+   Aba "Entorno": o que existe em volta da área (não é sobreposição)
+   ====================================================================== */
+.en { --sev: var(--green-700); --sev-bg: var(--green-100); padding: 14px 14px 16px; }
+
+.en-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.en-field { display: grid; gap: 4px; min-width: 0; }
+
+.en-field span {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  color: var(--ink-500);
+}
+
+.en-field select {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--cream-200);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink-900);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.en-field select:focus-visible { outline: 2px solid var(--green-700); outline-offset: 1px; }
+
+.en-show {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-700, var(--ink-900));
+  cursor: pointer;
+}
+
+.en-show input { width: 16px; height: 16px; accent-color: var(--green-700); }
+
+.en-note {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--cream-50);
+  color: var(--ink-500);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.en-note strong { color: var(--ink-900); }
+
+.en-status { margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--green-800); }
+.en-status--loading { color: var(--ink-500); }
+.en-status--warn { color: var(--warning); }
+.en-status--error { color: var(--critical); }
+
+.en.is-loading .en-items { opacity: .5; }
+
+.en-items { display: grid; gap: 8px; margin-top: 10px; }
+
+.en-dist {
+  font-family: var(--serif);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--green-900);
+  font-variant-numeric: tabular-nums;
+}
+
+.en-dist--encosta {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 520px) {
+  .en-controls { grid-template-columns: minmax(0, 1fr); }
+}

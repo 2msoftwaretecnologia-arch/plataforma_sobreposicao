@@ -29,7 +29,7 @@ from analysis.models import CrossBatch, CrossBatchItem, SearchHistory
 from analysis.services.analyze_coordinates.search_all import SearchAll
 from analysis.services.analyze_coordinates.search_for_car import SearchForCar
 from analysis.services.analyze_coordinates.search_for_sigef import SearchForSigef
-from analysis.services.view_services import timeline_service
+from analysis.services.view_services import entorno_service, timeline_service
 from analysis.services.view_services.report_service import _geojson as report_geojson, build_report_context
 from analysis.services.view_services.imagery_service import (
     OGC_PROVIDERS,
@@ -493,6 +493,37 @@ class DownloadBaseView(View):
             response = HttpResponse(to_shapefile_zip(gdf, name), content_type='application/zip')
             response['Content-Disposition'] = f'attachment; filename="{name}.zip"'
         return response
+
+
+class EntornoView(View):
+    """O que uma base tem num raio em volta da área analisada (aba "Entorno"
+    da tela de resultados). Não é sobreposição: só mapa e lista.
+    `?historico=` aponta a análise; sem ele, vale a última da sessão."""
+
+    def get(self, request):
+        pk = request.GET.get('historico', '')
+        if pk:
+            if not pk.isdigit():
+                raise Http404
+            _, data = _historico_data(request, int(pk))
+        else:
+            data = filter_result(request.session.get('last_analysis') or {}, request.user)
+
+        denied = denied_layers(request.user)
+        modelo = request.GET.get('base') or entorno_service.BASE_PADRAO
+        if modelo in denied:
+            return JsonResponse({'erro': 'Você não tem acesso a esta base de dados.'}, status=403)
+        try:
+            raio = entorno_service.parse_raio(request.GET.get('raio', entorno_service.RAIO_PADRAO_KM))
+            # O CAR analisado não é vizinho dele mesmo.
+            car = (data.get('car_input') or '') if data.get('source_model') != 'Sigef' else ''
+            payload = entorno_service.entorno((data.get('resultado') or {}).get('alvo_wkt'), modelo, raio, car)
+        except entorno_service.EntornoError as e:
+            return JsonResponse({'erro': str(e)}, status=400)
+        if request.GET.get('opcoes'):
+            payload = dict(payload, bases=entorno_service.bases_entorno(denied),
+                           raios=list(entorno_service.RAIOS_KM))
+        return JsonResponse(payload)
 
 
 def _bases_3d_config(request):

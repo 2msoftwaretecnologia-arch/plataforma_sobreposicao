@@ -271,6 +271,7 @@
             }
         })(g);
         if (!f.rings.length && !f.lines.length && !f.points.length) return null;
+        f.geo = g;  // GeoJSON original (lon/lat), para a vista 3D
         f.anchor = anchorOf(f);
         return f;
     }
@@ -440,7 +441,8 @@
         });
     }
 
-    function hatchPattern(ctx, type, color, pxPerMm) {
+    // Um ladrilho da hachura, em pixels da saída.
+    function hatchTile(type, color, pxPerMm) {
         var p = Math.max(4, Math.round(1.8 * pxPerMm));
         var c = document.createElement('canvas');
         c.width = c.height = p;
@@ -464,7 +466,11 @@
             g.arc(p / 2, p / 2, Math.max(0.8, 0.28 * pxPerMm), 0, 2 * Math.PI);
             g.fill();
         }
-        var pattern = ctx.createPattern(c, 'repeat');
+        return c;
+    }
+
+    function hatchPattern(ctx, type, color, pxPerMm) {
+        var pattern = ctx.createPattern(hatchTile(type, color, pxPerMm), 'repeat');
         // Um pixel do padrão = um pixel da saída, qualquer que seja a escala do contexto.
         if (pattern.setTransform) pattern.setTransform(new DOMMatrix([1 / pxPerMm, 0, 0, 1 / pxPerMm, 0, 0]));
         return pattern;
@@ -765,9 +771,46 @@
         ctx.stroke();
     }
 
-    function drawNorth(ctx, lay) {
+    // Na vista 3D (`bearing` ≠ 0) a seta gira junto com o mapa, num disco.
+    function drawNorth(ctx, lay, bearing) {
         var u = lay.u, w = 10 * u, h = 15 * u;
         var x = lay.map.x + lay.map.w - 3 * u - w, y = lay.map.y + 3 * u;
+        if (bearing) {
+            var r = 7 * u, ox = lay.map.x + lay.map.w - 3 * u - r, oy = lay.map.y + 3 * u + r;
+            ctx.beginPath();
+            ctx.arc(ox, oy, r, 0, 2 * Math.PI);
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.fill();
+            ctx.lineWidth = 0.12 * u;
+            ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+            ctx.stroke();
+            var a = -bearing * DEG, nR = 5.1 * u;
+            ctx.save();
+            ctx.translate(ox, oy);
+            ctx.rotate(a);
+            var t = -3.2 * u, b = 2.9 * u, hw = 2.1 * u, nt = b - 1.8 * u;
+            ctx.lineJoin = 'miter';
+            ctx.lineWidth = 0.18 * u;
+            ctx.strokeStyle = '#141414';
+            ctx.beginPath();
+            ctx.moveTo(0, t); ctx.lineTo(-hw, b); ctx.lineTo(0, nt); ctx.closePath();
+            ctx.fillStyle = '#141414';
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, t); ctx.lineTo(hw, b); ctx.lineTo(0, nt); ctx.closePath();
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+            // O "N" na ponta da seta, sempre de pé.
+            setFont(ctx, 2.6 * u, 700);
+            ctx.fillStyle = '#141414';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('N', ox + Math.sin(a) * nR, oy - Math.cos(a) * nR);
+            return;
+        }
         backing(ctx, x, y, w, h, u);
         var cx = x + w / 2, top = y + 5.6 * u, bottom = y + h - 1.8 * u, half = 2.7 * u, notch = bottom - 2.4 * u;
         setFont(ctx, 3.3 * u, 700);
@@ -971,7 +1014,7 @@
         return null;
     }
 
-    function drawInset(ctx, st, lay, P, ufs, focus) {
+    function drawInset(ctx, st, lay, P, ufs, focus, perspective) {
         var r = lay.blocks.inset;
         if (!r) return;
         var u = lay.u;
@@ -1023,9 +1066,10 @@
             ctx.stroke();
         });
         // No modo "estado", o retângulo da área do mapa (se couber); senão, um ponto.
+        // Na perspectiva a área do mapa não é um retângulo: só o ponto.
         var a = P.toLonLat(lay.map.x, lay.map.y), b = P.toLonLat(lay.map.x + lay.map.w, lay.map.y + lay.map.h);
         var pa = pt(a[0], a[1]), pb = pt(b[0], b[1]);
-        if (pb[0] - pa[0] > 2 * u && pb[1] - pa[1] > 2 * u) {
+        if (!perspective && pb[0] - pa[0] > 2 * u && pb[1] - pa[1] > 2 * u) {
             ctx.lineWidth = 0.3 * u;
             ctx.strokeStyle = '#d61f1f';
             ctx.strokeRect(pa[0], pa[1], pb[0] - pa[0], pb[1] - pa[1]);
@@ -1051,9 +1095,15 @@
         ctx.fillText(caption, box.x, box.y + box.h + 1.2 * u);
     }
 
-    function referenceRows(st, P, g, basemap) {
+    function referenceRows(st, P, g, basemap, d3) {
         var rows = [];
         var c = unmerc(P.cx, P.cy);
+        if (d3) {
+            rows.push(['Datum', 'SIRGAS 2000']);
+            rows.push(['Relevo', 'exagerado ' + fmtShort(d3.exaggeration) + '× · ' + TERRAIN_CREDIT]);
+            if (basemap && basemap.credit) rows.push(['Fundo', basemap.credit]);
+            return rows;
+        }
         if (st.grid.type === 'utm') {
             var zone = g ? g.sys.zone : zoneOf(c[0]), south = g ? g.sys.south : c[1] < 0;
             rows.push(['Coordenadas', 'UTM, fuso ' + zone + (south ? 'S' : 'N') + ' · SIRGAS 2000']);
@@ -1067,7 +1117,7 @@
         return rows;
     }
 
-    function drawInfo(ctx, st, lay, P, g, basemap) {
+    function drawInfo(ctx, st, lay, P, g, basemap, d3) {
         var r = lay.blocks.info;
         if (!r) return;
         var u = lay.u, info = st.info;
@@ -1076,8 +1126,9 @@
         if (info.imovel) rows.push(['Imóvel', info.imovel]);
         if (info.municipio) rows.push(['Município', info.municipio]);
         if (info.area) rows.push(['Área', info.area]);
-        rows.push(['Escala', '1:' + fmt(st.scale) + (st.paper ? ' (folha ' + st.paper + ')' : '')]);
-        rows = rows.concat(referenceRows(st, P, g, basemap));
+        if (d3) rows.push(['Vista', 'perspectiva 3D, sem escala (inclinação ' + Math.round(d3.pitch) + '°)']);
+        else rows.push(['Escala', '1:' + fmt(st.scale) + (st.paper ? ' (folha ' + st.paper + ')' : '')]);
+        rows = rows.concat(referenceRows(st, P, g, basemap, d3));
         if (info.responsavel) rows.push(['Responsável técnico', info.responsavel + (info.registro ? ' · ' + info.registro : '')]);
         else if (info.registro) rows.push(['Registro', info.registro]);
         if (info.data) rows.push(['Data', info.data]);
@@ -1164,39 +1215,46 @@
      * opts: `preview` (não pinta o fundo da moldura: o Leaflet está por
      * baixo), `pxPerMm`, `mosaic` (fundo exportado), `ufs`, `focus`
      * (lon/lat do imóvel, para o mapa de localização) e `basemap`.
+     * Na vista 3D, `d3` ({pitch, bearing, exaggeration, image}): o MapLibre
+     * desenha fundo e camadas (`image` é a foto dele, na exportação), `P`
+     * projeta pela câmera 3D e a folha fica sem grade e sem barra de escala.
      */
     function renderPage(ctx, st, layers, lay, P, opts) {
-        var u = lay.u;
+        var u = lay.u, d3 = opts.d3 || null;
         if (!opts.preview) {
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, lay.W, lay.H);
         }
-        var g = gridInfo(st, P, lay);
+        var g = d3 ? null : gridInfo(st, P, lay);
         ctx.save();
         ctx.beginPath();
         ctx.rect(lay.map.x, lay.map.y, lay.map.w, lay.map.h);
         ctx.clip();
-        if (opts.mosaic) {
-            var m = opts.mosaic, tl = P.toMm(m.x0, m.y0);
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.drawImage(m.canvas, tl[0], tl[1], m.canvas.width * m.res / P.mpm, m.canvas.height * m.res / P.mpm);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        if (d3) {
+            if (d3.image) ctx.drawImage(d3.image, lay.map.x, lay.map.y, lay.map.w, lay.map.h);
+        } else {
+            if (opts.mosaic) {
+                var m = opts.mosaic, tl = P.toMm(m.x0, m.y0);
+                ctx.drawImage(m.canvas, tl[0], tl[1], m.canvas.width * m.res / P.mpm, m.canvas.height * m.res / P.mpm);
+            }
+            drawLayers(ctx, layers, P, opts.pxPerMm);
+            drawGridLines(ctx, st, P, lay, g);
         }
-        drawLayers(ctx, layers, P, opts.pxPerMm);
-        drawGridLines(ctx, st, P, lay, g);
         drawFeatureLabels(ctx, layers, P, lay);
         ctx.restore();
         ctx.lineWidth = 0.3 * u;
         ctx.strokeStyle = '#1b1b1b';
         ctx.strokeRect(lay.map.x, lay.map.y, lay.map.w, lay.map.h);
-        drawGridLabels(ctx, st, P, lay, g);
-        if (st.show.north) drawNorth(ctx, lay);
-        if (st.show.scalebar) drawScaleBar(ctx, st, lay);
+        if (!d3) drawGridLabels(ctx, st, P, lay, g);
+        if (st.show.north) drawNorth(ctx, lay, d3 ? d3.bearing : 0);
+        if (st.show.scalebar && !d3) drawScaleBar(ctx, st, lay);
         drawPanelFrame(ctx, lay);
         drawTitle(ctx, st, lay);
         drawLegend(ctx, st, layers, lay, opts.pxPerMm);
-        drawInset(ctx, st, lay, P, opts.ufs, opts.focus);
-        drawInfo(ctx, st, lay, P, g, opts.basemap);
+        drawInset(ctx, st, lay, P, opts.ufs, opts.focus, !!d3);
+        drawInfo(ctx, st, lay, P, g, opts.basemap, d3);
         return g;
     }
 
@@ -1348,6 +1406,272 @@
     }
 
     // ------------------------------------------------------------------
+    // Vista 3D (MapLibre): fundo sobre o relevo, em perspectiva
+    // ------------------------------------------------------------------
+
+    var MAPLIBRE_BASE = 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl';
+    // Relevo: Terrain Tiles da AWS (Mapzen), os mesmos do mapa 3D e do relatório.
+    var TERRAIN_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+    var TERRAIN_MAX_ZOOM = 14;
+    var TERRAIN_CREDIT = 'Terrain Tiles (AWS/Mapzen)';
+    var MAX_3D_SIDE = 8192;         // lado máximo da foto 3D exportada (px)
+    var MAX_3D_PIXELS = 40e6;
+    var EXPORT_3D_CSS = 2560;       // lado maior do mapa fora da tela, em px CSS
+    var EXPORT_3D_TIMEOUT = 60000;  // depois disso sai como estiver
+    var maplibrePromise = null;
+
+    function loadMaplibre() {
+        if (global.maplibregl) return Promise.resolve(global.maplibregl);
+        if (maplibrePromise) return maplibrePromise;
+        maplibrePromise = new Promise(function (resolve, reject) {
+            if (!document.querySelector('link[data-maplibre]')) {
+                var css = document.createElement('link');
+                css.rel = 'stylesheet';
+                css.href = MAPLIBRE_BASE + '.css';
+                css.setAttribute('data-maplibre', '');
+                document.head.appendChild(css);
+            }
+            var s = document.createElement('script');
+            s.src = MAPLIBRE_BASE + '.js';
+            s.async = true;
+            s.onload = function () {
+                if (global.maplibregl) resolve(global.maplibregl);
+                else reject(new Error('O mapa 3D não carregou.'));
+            };
+            s.onerror = function () {
+                maplibrePromise = null;  // deixa tentar de novo
+                s.remove();
+                reject(new Error('Não foi possível baixar o mapa 3D. Confira a internet e tente de novo.'));
+            };
+            document.head.appendChild(s);
+        });
+        return maplibrePromise;
+    }
+
+    // Maior lado de imagem que a placa de vídeo desenha (0 = sem WebGL).
+    function webglMaxSide() {
+        try {
+            var c = document.createElement('canvas');
+            var gl = c.getContext('webgl2') || c.getContext('webgl');
+            if (!gl) return 0;
+            var dims = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+            var side = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), dims[0], dims[1], MAX_3D_SIDE);
+            var lose = gl.getExtension('WEBGL_lose_context');
+            if (lose) lose.loseContext();
+            return side;
+        } catch (e) {
+            return 0;
+        }
+    }
+
+    function tileList(url) {
+        url = url.replace('{r}', '');
+        return url.indexOf('{s}') < 0 ? [url] : ['a', 'b', 'c'].map(function (s) { return url.replace('{s}', s); });
+    }
+
+    function style3d(bm, exaggeration) {
+        var dem = { type: 'raster-dem', tiles: [TERRAIN_URL], tileSize: 256, maxzoom: TERRAIN_MAX_ZOOM, encoding: 'terrarium' };
+        var sources = { terrain: dem };
+        var layers = [{ id: 'bg', type: 'background', paint: { 'background-color': bm.url ? '#dcdcd6' : '#f7f5ef' } }];
+        if (bm.url) {
+            sources.base = { type: 'raster', tiles: tileList(bm.url), tileSize: 256, maxzoom: bm.maxNative || 19 };
+            layers.push({ id: 'base', type: 'raster', source: 'base', paint: { 'raster-fade-duration': 0 } });
+        } else {
+            // Sem fundo: o relevo sombreado mostra os morros.
+            sources.shade = Object.assign({}, dem);
+            layers.push({
+                id: 'shade', type: 'hillshade', source: 'shade',
+                paint: { 'hillshade-exaggeration': 0.4, 'hillshade-shadow-color': '#6f6858', 'hillshade-highlight-color': '#ffffff' }
+            });
+        }
+        return {
+            version: 8,
+            sources: sources,
+            layers: layers,
+            terrain: { source: 'terrain', exaggeration: exaggeration },
+            sky: {
+                'sky-color': '#9cc3d5',
+                'horizon-color': '#f3e3bc',
+                'fog-color': '#dcead8',
+                'sky-horizon-blend': 0.5,
+                'horizon-fog-blend': 0.6,
+                'fog-ground-blend': 0.35
+            }
+        };
+    }
+
+    function toFeatures(gj) {
+        if (!gj) return [];
+        if (gj.type === 'FeatureCollection') return gj.features || [];
+        if (gj.type === 'Feature') return [gj];
+        return [{ type: 'Feature', properties: {}, geometry: gj }];
+    }
+
+    function layerGeojson(layer) {
+        if (!layer.geojson) {
+            var feats = [];
+            layer.features.forEach(function (f) { feats = feats.concat(toFeatures(f.geo)); });
+            layer.geojson = { type: 'FeatureCollection', features: feats };
+        }
+        return layer.geojson;
+    }
+
+    var GEOM_POLY = ['match', ['geometry-type'], ['Polygon', 'MultiPolygon'], true, false];
+    var GEOM_POINT = ['match', ['geometry-type'], ['Point', 'MultiPoint'], true, false];
+    var GEOM_NOT_POINT = ['match', ['geometry-type'], ['Point', 'MultiPoint'], false, true];
+
+    /**
+     * Põe as camadas da folha no mapa 3D com os mesmos estilos do 2D:
+     * `ppm` = px CSS por mm da folha (espessuras e tamanhos em mm).
+     * Apaga as que já estavam, para refazer depois de qualquer mudança.
+     */
+    function setOverlays3d(map, layers, ppm) {
+        var old = map.__mc || { layers: [], sources: [], images: [] };
+        old.layers.forEach(function (id) { if (map.getLayer(id)) map.removeLayer(id); });
+        old.sources.forEach(function (id) { if (map.getSource(id)) map.removeSource(id); });
+        old.images.forEach(function (id) { if (map.hasImage(id)) map.removeImage(id); });
+        var now = { layers: [], sources: [], images: [] };
+        map.__mc = now;
+        var pr = map.getPixelRatio ? map.getPixelRatio() : (global.devicePixelRatio || 1);
+        // A primeira da lista fica por cima: adiciona de baixo para cima.
+        for (var i = layers.length - 1; i >= 0; i--) {
+            var layer = layers[i], stl = layer.style, src = 'mc-' + i;
+            if (!stl.visible) continue;
+            map.addSource(src, { type: 'geojson', data: layerGeojson(layer) });
+            now.sources.push(src);
+            var opacity = Math.max(0, Math.min(1, stl.opacity / 100));
+            if (layer.kind === 'poly' && stl.fill !== 'none') {
+                var fillPaint = { 'fill-opacity': opacity };
+                if (stl.fill === 'solid') {
+                    fillPaint['fill-color'] = stl.fillColor;
+                } else {
+                    var tile = hatchTile(stl.fill, stl.fillColor, ppm * pr);
+                    var img = src + '-pat';
+                    map.addImage(img, tile.getContext('2d').getImageData(0, 0, tile.width, tile.height), { pixelRatio: pr });
+                    now.images.push(img);
+                    fillPaint['fill-pattern'] = img;
+                }
+                map.addLayer({ id: src + '-fill', type: 'fill', source: src, filter: GEOM_POLY, paint: fillPaint });
+                now.layers.push(src + '-fill');
+            }
+            if (layer.kind !== 'point' && stl.width > 0) {
+                var linePaint = { 'line-color': stl.stroke, 'line-width': stl.width * ppm };
+                var dash = dashFor(stl);
+                if (dash.length) linePaint['line-dasharray'] = dash.map(function (d) { return d / stl.width; });
+                var round = stl.dash === 'dotted' || stl.dash === 'dashdot';
+                map.addLayer({
+                    id: src + '-line', type: 'line', source: src, filter: GEOM_NOT_POINT,
+                    layout: { 'line-join': 'round', 'line-cap': round ? 'round' : 'butt' },
+                    paint: linePaint
+                });
+                now.layers.push(src + '-line');
+            }
+            if (layer.features.some(function (f) { return f.points.length; })) {
+                map.addLayer({
+                    id: src + '-pt', type: 'circle', source: src, filter: GEOM_POINT,
+                    paint: {
+                        'circle-radius': stl.size * ppm,
+                        'circle-color': stl.fillColor,
+                        'circle-opacity': Math.max(0.05, opacity),
+                        'circle-stroke-color': stl.fill === 'none' ? stl.stroke : '#ffffff',
+                        'circle-stroke-width': Math.max(0.15, stl.width) * ppm
+                    }
+                });
+                now.layers.push(src + '-pt');
+            }
+        }
+    }
+
+    /**
+     * Enquadra os pontos (lon/lat) na câmera inclinada: o `fitBounds` olha de
+     * cima, e na perspectiva o fundo encolhe e a frente cresce. Projeta,
+     * mede o que sobra e corrige zoom e centro algumas vezes.
+     */
+    function frame3d(map, pts, padFrac) {
+        if (!pts.length) return;
+        var c = map.getContainer(), W = c.clientWidth, H = c.clientHeight;
+        if (!W || !H) return;
+        var pad = Math.max(10, Math.min(W, H) * (padFrac == null ? 0.08 : padFrac));
+        var b = emptyBbox();
+        pts.forEach(function (p) { grow(b, merc(p[0], p[1])); });
+        var span = Math.max((b[2] - b[0]) / W, (b[3] - b[1]) / H, 1e-3);
+        var mid = unmerc((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
+        map.jumpTo({ center: mid, zoom: Math.max(1, Math.min(19, Math.log2(2 * HALF / (512 * span)))) });
+        for (var i = 0; i < 8; i++) {
+            var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+            pts.forEach(function (p) {
+                var s = map.project(p);
+                if (!isFinite(s.x) || !isFinite(s.y)) return;
+                x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x);
+                y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
+            });
+            if (!isFinite(x0)) return;
+            var scale = Math.min((W - 2 * pad) / Math.max(x1 - x0, 1), (H - 2 * pad) / Math.max(y1 - y0, 1));
+            var zoom = Math.max(1, Math.min(map.getZoom() + Math.log2(scale), 19));
+            map.jumpTo({ center: map.unproject([(x0 + x1) / 2, (y0 + y1) / 2]), zoom: zoom });
+            if (Math.abs(scale - 1) < 0.02) break;
+        }
+    }
+
+    // Retângulo (Mercator) → cantos e meios dos lados em lon/lat.
+    function bboxOutline(b) {
+        var out = [];
+        [0, 0.5, 1].forEach(function (fx) {
+            [0, 0.5, 1].forEach(function (fy) {
+                if (fx === 0.5 && fy === 0.5) return;
+                out.push(unmerc(b[0] + (b[2] - b[0]) * fx, b[1] + (b[3] - b[1]) * fy));
+            });
+        });
+        return out;
+    }
+
+    /** Projeção da câmera 3D para a folha: px CSS do mapa → mm. */
+    function projector3d(map, cssW, cssH, lay) {
+        var c = map.getCenter(), m = merc(c.lng, c.lat);
+        var kx = lay.map.w / cssW, ky = lay.map.h / cssH;
+        return {
+            cx: m[0], cy: m[1], fx: lay.map.x + lay.map.w / 2, fy: lay.map.y + lay.map.h / 2,
+            bounds: [-Infinity, -Infinity, Infinity, Infinity],
+            toMm: function (mx, my) {
+                var p = map.project(unmerc(mx, my));
+                return [lay.map.x + p.x * kx, lay.map.y + p.y * ky];
+            },
+            toLonLat: function () { return [c.lng, c.lat]; }
+        };
+    }
+
+    // Espera um mapa recém-criado carregar tudo (e um quadro a mais: o
+    // relevo assenta no último tile); `onLoad` roda no `load`, antes disso.
+    // No fim do prazo sai como estiver, se ao menos o estilo carregou.
+    function waitMapIdle(map, timeout, onLoad) {
+        return new Promise(function (resolve, reject) {
+            var done = false, loaded = false;
+            function finish(ok, err) {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                if (ok) resolve();
+                else reject(err || new Error('O mapa 3D demorou demais para carregar. Tente de novo.'));
+            }
+            var timer = setTimeout(function () { finish(loaded); }, timeout);
+            map.once('load', function () {
+                loaded = true;
+                try {
+                    if (onLoad) onLoad();
+                } catch (e) {
+                    finish(false, e);
+                    return;
+                }
+                map.once('idle', function () {
+                    map.once('render', function () { finish(true); });
+                    map.triggerRepaint();
+                });
+                map.triggerRepaint();  // o `idle` vem no fim do próximo quadro
+            });
+        });
+    }
+
+    // ------------------------------------------------------------------
     // Página
     // ------------------------------------------------------------------
 
@@ -1387,6 +1711,8 @@
             paper: 'A4', orientation: 'landscape', dpi: 300, format: 'pdf', basemap: 'esri',
             title: meta.titulo || 'Mapa', subtitle: meta.subtitulo || '',
             scale: 10000,
+            view: '2d',
+            d3: { pitch: 55, bearing: 0, exaggeration: 2 },
             grid: { type: 'utm', interval: 0, style: 'lines', color: '#ffffff', labels: true },
             show: { legend: true, north: true, scalebar: true, inset: 'brasil', info: true },
             info: {
@@ -1396,7 +1722,8 @@
             }
         };
         // Preferências da última vez (folha, grade, elementos, responsável técnico).
-        ['paper', 'orientation', 'dpi', 'format', 'basemap'].forEach(function (k) { if (prefs[k] != null) st[k] = prefs[k]; });
+        ['paper', 'orientation', 'dpi', 'format', 'basemap', 'view'].forEach(function (k) { if (prefs[k] != null) st[k] = prefs[k]; });
+        if (prefs.d3) Object.assign(st.d3, prefs.d3);
         if (prefs.grid) Object.assign(st.grid, prefs.grid);
         if (prefs.show) Object.assign(st.show, prefs.show);
         if (prefs.info) {
@@ -1412,6 +1739,7 @@
         function savePrefs() {
             writeJson(PREFS_KEY, {
                 paper: st.paper, orientation: st.orientation, dpi: st.dpi, format: st.format, basemap: st.basemap,
+                view: st.view, d3: st.d3,
                 grid: st.grid, gridColorChosen: gridColorTouched, show: st.show,
                 info: { responsavel: st.info.responsavel, registro: st.info.registro }
             });
@@ -1426,6 +1754,7 @@
         var stage = document.getElementById('mc_stage');
         var paperEl = document.getElementById('mc_paper');
         var mapEl = document.getElementById('mc_map');
+        var map3dEl = document.getElementById('mc_map3d');
         var overlay = document.getElementById('mc_overlay');
         var statusEl = document.getElementById('mc_status');
         var exportBtn = document.getElementById('mc_export');
@@ -1437,6 +1766,9 @@
         var syncing = false;
         var ufs = null;
         var busy = false;
+        var can3d = webglMaxSide() > 0;
+        var m3 = null;                  // { map, ready, ppm } da vista 3D
+        if (!can3d) st.view = '2d';
 
         var property = layers.find(function (l) { return l.fonte === PROPERTY_FONTE || l.fonte === POINT_FONTE; });
         var focus = property ? unmerc(property.features[0].anchor[0], property.features[0].anchor[1]) : null;
@@ -1513,8 +1845,17 @@
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, overlay.width, overlay.height);
             ctx.setTransform(k, 0, 0, k, 0, 0);
-            var g = renderPage(ctx, st, layers, lay, projector(), {
-                preview: true, pxPerMm: k, ufs: ufs, focus: focus, basemap: basemap()
+            var three = is3d(), P = projector(), d3 = null;
+            if (three) {
+                d3 = { pitch: st.d3.pitch, bearing: st.d3.bearing, exaggeration: st.d3.exaggeration };
+                if (m3 && m3.map && map3dEl.clientWidth) {
+                    P = projector3d(m3.map, map3dEl.clientWidth, map3dEl.clientHeight, lay);
+                } else {
+                    P.toMm = function () { return [-1e9, -1e9]; };  // rótulos só com a câmera 3D pronta
+                }
+            }
+            var g = renderPage(ctx, st, layers, lay, P, {
+                preview: true, pxPerMm: k, ufs: ufs, focus: focus, basemap: basemap(), d3: d3
             });
             var warn = document.getElementById('mc_grid_warning');
             if (warn) warn.hidden = !(g && g.tooDense);
@@ -1532,6 +1873,7 @@
             mapEl.style.width = (lay.map.w * s) + 'px';
             mapEl.style.height = (lay.map.h * s) + 'px';
             mapEl.style.background = basemap().url ? '#dcdcd6' : '#ffffff';
+            ['left', 'top', 'width', 'height'].forEach(function (k) { map3dEl.style[k] = mapEl.style[k]; });
             var dpr = window.devicePixelRatio || 1;
             overlay.width = Math.round(lay.W * s * dpr);
             overlay.height = Math.round(lay.H * s * dpr);
@@ -1543,6 +1885,10 @@
             map.invalidateSize({ animate: false, pan: false });
             syncing = false;
             pushView();
+            if (is3d() && m3 && m3.map) {
+                m3.map.resize();
+                refreshOverlays3d();
+            }
             draw();
         }
 
@@ -1576,8 +1922,13 @@
             draw();
         }
 
-        function fitTo(bbox) {
+        // `only2d`: mexe só na área do 2D, mesmo com a vista 3D aberta.
+        function fitTo(bbox, only2d) {
             if (!bbox || !isFinite(bbox[0])) return;
+            if (is3d() && !only2d) {
+                if (m3 && m3.map) frame3d(m3.map, bboxOutline(bbox));
+                return;
+            }
             view.cx = (bbox[0] + bbox[2]) / 2;
             view.cy = (bbox[1] + bbox[3]) / 2;
             view.live = null;
@@ -1654,6 +2005,9 @@
                     }
                 }
                 if (path === 'grid.color') gridColorTouched = true;
+                if (path === 'view') applyView();
+                if (path === 'basemap' && m3 && m3.map) restyle3d();
+                if (path.indexOf('d3.') === 0) apply3dControls(path);
                 savePrefs();
                 scheduleRelayout();
             });
@@ -1673,6 +2027,10 @@
         document.querySelectorAll('[data-scale-step]').forEach(function (b) {
             b.addEventListener('click', function () {
                 var dir = Number(b.getAttribute('data-scale-step'));
+                if (is3d()) {
+                    if (m3 && m3.map) m3.map.easeTo({ zoom: m3.map.getZoom() - dir * 0.5, duration: 250 });
+                    return;
+                }
                 zoomAt(stepScale(st.scale, dir), lay.map.x + lay.map.w / 2, lay.map.y + lay.map.h / 2);
             });
         });
@@ -1817,6 +2175,7 @@
 
         function changed() {
             saveStyles();
+            if (m3 && m3.map && is3d()) refreshOverlays3d(true);
             scheduleDraw();
         }
 
@@ -1828,6 +2187,169 @@
         });
 
         renderLayerList();
+
+        // --- Vista 3D ---------------------------------------------------------
+
+        var hintEl = document.getElementById('mc_toolbar_hint');
+        var HINT_2D = hintEl ? hintEl.textContent : '';
+        var HINT_3D = 'Arraste para mover · botão direito ou Ctrl para girar e inclinar · roda do mouse aproxima';
+
+        function is3d() { return can3d && st.view === '3d'; }
+
+        function syncD3Inputs() {
+            document.querySelectorAll('[data-bind^="d3."]').forEach(function (el) {
+                el.value = String(getPath(st, el.getAttribute('data-bind')));
+            });
+            var po = document.getElementById('mc_pitch_out'), bo = document.getElementById('mc_bearing_out');
+            if (po) po.textContent = Math.round(st.d3.pitch) + '°';
+            if (bo) bo.textContent = Math.round(st.d3.bearing) + '°';
+        }
+
+        // Camadas no mapa 3D; refaz se o tamanho na tela mudou (ou `force`).
+        function refreshOverlays3d(force) {
+            if (!m3 || !m3.map || !m3.styleReady || !map3dEl.clientWidth) return;
+            var ppm = map3dEl.clientWidth / lay.map.w;
+            if (!force && Math.abs(ppm - m3.ppm) < 1e-6) return;
+            m3.ppm = ppm;
+            setOverlays3d(m3.map, layers, ppm);
+        }
+
+        // Chave da área do 2D: mudou, a vista 3D volta a enquadrá-la.
+        function area2dKey() {
+            return [Math.round(view.cx), Math.round(view.cy), st.scale, st.paper, st.orientation].join('|');
+        }
+
+        function frameFrom2d() {
+            frame3d(m3.map, bboxOutline(projector().bounds), 0.02);
+            m3.area = area2dKey();
+        }
+
+        function ensure3d() {
+            if (m3) return m3.ready;
+            var state = m3 = { map: null, ppm: 0, styleReady: false, area: null };
+            state.ready = loadMaplibre().then(function (maplibregl) {
+                var mp = new maplibregl.Map({
+                    container: map3dEl,
+                    style: style3d(basemap(), st.d3.exaggeration),
+                    center: unmerc(view.cx, view.cy), zoom: 12,
+                    pitch: st.d3.pitch, bearing: st.d3.bearing, maxPitch: 80,
+                    attributionControl: false, keyboard: false, doubleClickZoom: false, fadeDuration: 0
+                });
+                state.map = mp;
+                mp.on('error', function (e) {
+                    if (global.console) console.warn('[compor mapa 3D]', (e && e.sourceId) || '', e && e.error);
+                });
+                frameFrom2d();
+                mp.on('style.load', function () {
+                    state.styleReady = true;
+                    refreshOverlays3d(true);
+                    scheduleDraw();
+                });
+                mp.on('move', function () {
+                    st.d3.pitch = Math.round(mp.getPitch());
+                    st.d3.bearing = Math.round(mp.getBearing());
+                    syncD3Inputs();
+                    scheduleDraw();
+                });
+                mp.on('moveend', savePrefs);
+                mp.on('idle', scheduleDraw);
+                return new Promise(function (resolve) { mp.once('load', resolve); });
+            }).catch(function (err) {
+                if (state.map) state.map.remove();
+                if (m3 === state) m3 = null;
+                throw err;
+            });
+            return state.ready;
+        }
+
+        function applyView() {
+            var three = is3d();
+            mapEl.style.visibility = three ? 'hidden' : '';
+            map3dEl.hidden = !three;
+            document.querySelectorAll('[data-2d-only]').forEach(function (el) { el.hidden = three; });
+            document.querySelectorAll('[data-3d-only]').forEach(function (el) { el.hidden = !three; });
+            if (hintEl) hintEl.textContent = three ? HINT_3D : HINT_2D;
+            syncD3Inputs();
+            if (three) {
+                setStatus(m3 ? '' : 'Abrindo a vista 3D…');
+                ensure3d().then(function () {
+                    setStatus('');
+                    if (!is3d()) return;
+                    m3.map.resize();
+                    if (m3.area !== area2dKey()) frameFrom2d();
+                    refreshOverlays3d(true);
+                    scheduleDraw();
+                }, function (err) {
+                    st.view = '2d';
+                    document.querySelectorAll('[data-bind="view"]').forEach(function (r) { r.checked = r.value === '2d'; });
+                    savePrefs();
+                    applyView();
+                    setStatus((err && err.message) || 'Não foi possível abrir a vista 3D.', 'error');
+                });
+            }
+            scheduleDraw();
+        }
+
+        // Novo fundo: o MapLibre troca o estilo inteiro e as camadas voltam no `style.load`.
+        function restyle3d() {
+            m3.styleReady = false;
+            m3.map.setStyle(style3d(basemap(), st.d3.exaggeration), { diff: false });
+        }
+
+        function apply3dControls(path) {
+            syncD3Inputs();
+            if (!m3 || !m3.map) return;
+            if (path === 'd3.exaggeration') {
+                if (m3.styleReady) m3.map.setTerrain({ source: 'terrain', exaggeration: st.d3.exaggeration });
+            } else {
+                m3.map.jumpTo({ pitch: st.d3.pitch, bearing: st.d3.bearing });
+            }
+        }
+
+        document.getElementById('mc_3d_north').addEventListener('click', function () {
+            if (m3 && m3.map) m3.map.easeTo({ bearing: 0, duration: 400 });
+        });
+
+        /**
+         * Foto da vista 3D para a folha exportada. Um segundo mapa, fora da
+         * tela, com a mesma câmera: o mapa e o mundo crescem na mesma
+         * proporção (zoom + log2 do aumento), então o enquadramento é o mesmo
+         * da tela, com mais detalhe. O lado da foto respeita o limite da
+         * placa de vídeo; acima dele a foto sai menor e é ampliada na folha.
+         */
+        function render3dShot(pxPerMm) {
+            var src = m3.map, cssW = map3dEl.clientWidth, cssH = map3dEl.clientHeight;
+            var tw = lay.map.w * pxPerMm, th = lay.map.h * pxPerMm;
+            var side = webglMaxSide() || 4096;
+            var k = Math.min(1, side / Math.max(tw, th), Math.sqrt(MAX_3D_PIXELS / (tw * th)));
+            var outW = Math.max(1, Math.round(tw * k));
+            var f = Math.min(outW / cssW, EXPORT_3D_CSS / Math.max(cssW, cssH));
+            var boxW = Math.max(1, Math.round(cssW * f)), boxH = Math.max(1, Math.round(cssH * f));
+            var box = document.createElement('div');
+            box.setAttribute('aria-hidden', 'true');
+            box.style.cssText = 'position:fixed;left:-30000px;top:0;pointer-events:none;width:' + boxW + 'px;height:' + boxH + 'px';
+            document.body.appendChild(box);
+            var mp = new global.maplibregl.Map({
+                container: box,
+                style: style3d(basemap(), st.d3.exaggeration),
+                center: src.getCenter(), zoom: src.getZoom() + Math.log2(boxW / cssW),
+                bearing: src.getBearing(), pitch: src.getPitch(), maxPitch: 80,
+                interactive: false, attributionControl: false, fadeDuration: 0,
+                pixelRatio: outW / boxW, maxCanvasSize: [side, side], preserveDrawingBuffer: true
+            });
+            function dispose() {
+                try { mp.remove(); } catch (e) { /* já removido */ }
+                box.remove();
+            }
+            return waitMapIdle(mp, EXPORT_3D_TIMEOUT, function () {
+                setOverlays3d(mp, layers, boxW / lay.map.w);
+            }).then(function () {
+                return { image: mp.getCanvas(), P: projector3d(mp, boxW, boxH, lay), reduced: k < 1, dispose: dispose };
+            }, function (err) {
+                dispose();
+                throw err;
+            });
+        }
 
         // --- Exportação ------------------------------------------------------
 
@@ -1853,10 +2375,18 @@
             var bm = basemap();
             var exportLay = lay;
             var format = st.format;
-            var filename = 'mapa-' + slugify(st.info.imovel || st.title) + '.' + (format === 'jpg' ? 'jpg' : format);
+            var three = is3d(), shot = null;
+            var filename = 'mapa-' + slugify(st.info.imovel || st.title) + (three ? '-3d' : '') + '.' + (format === 'jpg' ? 'jpg' : format);
             var failedTiles = 0;
             setStatus('Preparando…');
             document.fonts.ready.then(function () {
+                if (three) {
+                    setStatus('Montando a vista 3D em alta resolução…');
+                    return ensure3d().then(function () { return render3dShot(pxPerMm); }).then(function (r) {
+                        shot = r;
+                        return null;
+                    });
+                }
                 return bm.url ? buildMosaic(bm, P, exportLay, pxPerMm, function (t) { setStatus(t); }) : null;
             }).then(function (mosaic) {
                 if (mosaic) failedTiles = mosaic.failed;
@@ -1867,10 +2397,18 @@
                 var ctx = canvas.getContext('2d');
                 if (!ctx) throw new Error('Memória insuficiente para esta folha. Escolha uma resolução menor.');
                 ctx.setTransform(pxPerMm, 0, 0, pxPerMm, 0, 0);
-                renderPage(ctx, st, layers, exportLay, P, {
-                    preview: false, pxPerMm: pxPerMm, mosaic: mosaic, ufs: ufs, focus: focus, basemap: bm
+                renderPage(ctx, st, layers, exportLay, shot ? shot.P : P, {
+                    preview: false, pxPerMm: pxPerMm, mosaic: mosaic, ufs: ufs, focus: focus, basemap: bm,
+                    d3: shot ? {
+                        pitch: st.d3.pitch, bearing: st.d3.bearing, exaggeration: st.d3.exaggeration, image: shot.image
+                    } : null
                 });
                 if (mosaic) { mosaic.canvas.width = mosaic.canvas.height = 0; }
+                if (shot) {
+                    if (shot.reduced) note += ' (vista 3D com menos detalhe nesta folha: limite da placa de vídeo)';
+                    shot.dispose();
+                    shot = null;
+                }
                 setStatus('Gerando o arquivo…');
                 if (format === 'png') return canvasBlob(canvas, 'image/png');
                 return canvasBlob(canvas, 'image/jpeg', 0.92).then(function (jpeg) {
@@ -1886,6 +2424,7 @@
             }).catch(function (err) {
                 setStatus((err && err.message) || 'Não foi possível gerar o mapa.', 'error');
             }).then(function () {
+                if (shot) shot.dispose();
                 busy = false;
                 exportBtn.disabled = false;
                 document.body.classList.remove('is-exporting');
@@ -1903,7 +2442,13 @@
         view.cx = (first[0] + first[2]) / 2;
         view.cy = (first[1] + first[3]) / 2;
         relayout();
-        fitTo(first);
+        fitTo(first, true);
+        if (!can3d) {
+            var r3 = document.getElementById('mc_view_3d');
+            if (r3) r3.disabled = true;
+            document.getElementById('mc_3d_unavailable').hidden = false;
+        }
+        applyView();
         if (window.ResizeObserver) new ResizeObserver(scheduleRelayout).observe(stage);
         else window.addEventListener('resize', scheduleRelayout);
 

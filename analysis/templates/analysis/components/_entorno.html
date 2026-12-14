@@ -1,0 +1,36 @@
+{# Aba "Entorno" da tela de resultados: o que uma base tem num raio em volta #}
+{# da área. Não é sobreposição. A lista e o mapa são montados por results_entorno.js. #}
+{% load l10n %}
+<div class="en" id="entorno"
+     data-url="{% url 'analysis_entorno' %}"
+     {% if historico %}data-historico="{{ historico.pk|unlocalize }}"{% elif historico_id %}data-historico="{{ historico_id|unlocalize }}"{% endif %}>
+    <div class="en-controls">
+        <label class="en-field en-field--base">
+            <span>Base</span>
+            <select id="entorno_base">
+                <option value="SicarRecord">Imóveis do CAR (SICAR)</option>
+            </select>
+        </label>
+        <label class="en-field en-field--raio">
+            <span>Raio</span>
+            <select id="entorno_raio">
+                <option value="0.5">500 m</option>
+                <option value="1">1 km</option>
+                <option value="2" selected>2 km</option>
+                <option value="5">5 km</option>
+                <option value="10">10 km</option>
+                <option value="20">20 km</option>
+            </select>
+        </label>
+        <label class="en-show">
+            <input type="checkbox" id="entorno_show" checked>
+            <span>Mostrar no mapa</span>
+        </label>
+    </div>
+    <p class="en-note">
+        O que existe em volta da área analisada, do mais perto ao mais longe.
+        <strong>Não conta como sobreposição</strong> e não entra no relatório.
+    </p>
+    <p class="en-status" id="entorno_status" role="status" aria-live="polite"></p>
+    <div class="en-items" id="entorno_items"></div>
+</div>

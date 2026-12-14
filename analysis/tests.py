@@ -1567,6 +1567,11 @@ class MapComposerTests(SimpleTestCase):
         self.assertIn('id="mc-meta"', html)
         self.assertIn('analysis/js/map_composer.js', html)
         self.assertIn('MapComposer.init', html)
+        # Opção de vista 3D, com os controles e a moldura do MapLibre.
+        self.assertIn('id="mc_map3d"', html)
+        self.assertIn('value="3d" data-bind="view"', html)
+        self.assertIn('data-bind="d3.pitch"', html)
+        self.assertIn('data-bind="d3.exaggeration"', html)
 
         vazio = render_to_string('analysis/compor_mapa.html', {
             'map_items': [], 'compositor': _compositor_meta({}), 'voltar_url': '/results/'})

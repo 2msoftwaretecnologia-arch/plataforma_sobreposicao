@@ -31,6 +31,8 @@ urlpatterns = [
     path('bases-3d/tiles/<str:modelo>/<int:z>/<int:x>/<int:y>.pbf', login_required(views.BaseTileView.as_view()), name='base_tiles'),
     path('bases-3d/car-wms/<int:z>/<int:x>/<int:y>.png', login_required(views.CarWmsTileView.as_view()), name='car_wms_tile'),
     path('bases-3d/imovel/', login_required(views.PropertyOutlineView.as_view()), name='base_property_outline'),
+    # Entorno da área analisada (aba "Entorno" dos resultados): não é sobreposição.
+    path('analise/entorno/', login_required(views.EntornoView.as_view()), name='analysis_entorno'),
     path('analise/<str:job_id>/progresso/', login_required(views.AnalysisProgressView.as_view()), name='analysis_progress'),
     path('analise/<str:job_id>/cancelar/', login_required(views.AnalysisCancelView.as_view()), name='analysis_cancel'),
     # Imagens de satélite do mapa de resultados (proxy para não expor as chaves).

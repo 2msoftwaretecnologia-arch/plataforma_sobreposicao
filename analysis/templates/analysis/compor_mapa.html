@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="{% static 'analysis/css/map_composer.css' %}?v=20261203">
+    <link rel="stylesheet" href="{% static 'analysis/css/map_composer.css' %}?v=20261214">
 </head>
 <body class="mc">
     <header class="mc-top">
@@ -50,10 +50,37 @@
                 </details>
 
                 <details class="mc-sec" open>
+                    <summary>Vista</summary>
+                    <fieldset class="mc-seg">
+                        <legend>Tipo de mapa</legend>
+                        <label><input type="radio" name="mc_view" value="2d" data-bind="view"><span>Plano (2D)</span></label>
+                        <label><input type="radio" name="mc_view" value="3d" data-bind="view" id="mc_view_3d"><span>3D sobre o relevo</span></label>
+                    </fieldset>
+                    <p class="mc-hint mc-warn" id="mc_3d_unavailable" hidden>Este navegador não tem WebGL: a vista 3D não está disponível.</p>
+                    <div data-3d-only hidden>
+                        <p class="mc-hint">Imagem de satélite sobre o relevo, em perspectiva. Arraste para mover; com o botão direito (ou Ctrl + arrastar) gira e inclina. Vista em perspectiva não tem escala: a grade de coordenadas e a barra de escala ficam de fora.</p>
+                        <label>Inclinação <span class="mc-unit"><input type="range" min="0" max="80" step="1" data-bind="d3.pitch" data-kind="number"><output id="mc_pitch_out"></output></span></label>
+                        <label>Giro <span class="mc-unit"><input type="range" min="-180" max="180" step="1" data-bind="d3.bearing" data-kind="number"><output id="mc_bearing_out"></output></span></label>
+                        <label>Exagero do relevo
+                            <select data-bind="d3.exaggeration" data-kind="number">
+                                <option value="1">Real (1×)</option>
+                                <option value="1.5">1,5×</option>
+                                <option value="2">2×</option>
+                                <option value="3">3×</option>
+                                <option value="4">4×</option>
+                            </select>
+                        </label>
+                        <div class="mc-row">
+                            <button type="button" class="mc-btn" id="mc_3d_north">Norte para cima</button>
+                        </div>
+                    </div>
+                </details>
+
+                <details class="mc-sec" open>
                     <summary>Área e escala</summary>
-                    <p class="mc-hint">Arraste o mapa na folha para escolher a área. A roda do mouse aproxima e afasta em escalas redondas.</p>
-                    <label>Escala</label>
-                    <div class="mc-scale">
+                    <p class="mc-hint" data-2d-only>Arraste o mapa na folha para escolher a área. A roda do mouse aproxima e afasta em escalas redondas.</p>
+                    <label data-2d-only>Escala</label>
+                    <div class="mc-scale" data-2d-only>
                         <button type="button" class="mc-icon-btn" data-scale-step="-1" title="Aproximar (escala maior)">+</button>
                         <span class="mc-scale__prefix">1:</span>
                         <input type="text" id="mc_scale" inputmode="numeric" aria-label="Denominador da escala">
@@ -86,7 +113,7 @@
                     <ul class="mc-layers" id="mc_layers"></ul>
                 </details>
 
-                <details class="mc-sec">
+                <details class="mc-sec" data-2d-only>
                     <summary>Grade de coordenadas</summary>
                     <label>Tipo
                         <select data-bind="grid.type">
@@ -115,7 +142,7 @@
                     <summary>Elementos da folha</summary>
                     <label class="mc-check"><input type="checkbox" data-bind="show.legend"> Legenda</label>
                     <label class="mc-check"><input type="checkbox" data-bind="show.north"> Seta do norte</label>
-                    <label class="mc-check"><input type="checkbox" data-bind="show.scalebar"> Barra de escala</label>
+                    <label class="mc-check" data-2d-only><input type="checkbox" data-bind="show.scalebar"> Barra de escala</label>
                     <label class="mc-check"><input type="checkbox" data-bind="show.info"> Quadro de informações</label>
                     <label>Mapa de localização
                         <select data-bind="show.inset">
@@ -168,17 +195,18 @@
                 <button type="button" class="mc-icon-btn" data-scale-step="-1" title="Aproximar">+</button>
                 <button type="button" class="mc-icon-btn" data-scale-step="1" title="Afastar">−</button>
                 <button type="button" class="mc-btn mc-btn--ghost" id="mc_reset_view">Enquadrar o imóvel</button>
-                <span class="mc-toolbar__hint">Arraste para mover · roda do mouse para a escala</span>
+                <span class="mc-toolbar__hint" id="mc_toolbar_hint">Arraste para mover · roda do mouse para a escala</span>
             </div>
             <div class="mc-paper" id="mc_paper">
                 <div id="mc_map"></div>
+                <div id="mc_map3d" hidden></div>
                 <canvas id="mc_overlay" aria-hidden="true"></canvas>
             </div>
         </main>
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="{% static 'analysis/js/map_composer.js' %}?v=20261203"></script>
+    <script src="{% static 'analysis/js/map_composer.js' %}?v=20261214"></script>
     {{ map_items|json_script:"mc-items" }}
     {{ compositor|json_script:"mc-meta" }}
     <script>
