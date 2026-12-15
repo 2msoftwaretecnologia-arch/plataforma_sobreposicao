@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sistema atualizando | TerraView</title>
+<!--
+  Servida pelo nginx do docker-compose quando o app não responde (502), o que
+  acontece por ~1 min a cada deploy enquanto o container `app` reinicia
+  (migrate + collectstatic + uwsgi). Tem que ser autossuficiente: durante o
+  deploy o `collectstatic --clear` esvazia /static, então nada de CSS/JS
+  externo aqui.
+-->
+<style>
+  :root {
+    --paper: #f6f1e4;
+    --card: #fffdf7;
+    --ink-900: #241f14;
+    --ink-600: #5c5443;
+    --green-700: #2b5a38;
+    --green-100: #dcead8;
+    --line: rgba(43, 90, 56, 0.16);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #12201a;
+      --card: #17301f;
+      --ink-900: #f1ece0;
+      --ink-600: #c3bba7;
+      --green-700: #8cc79b;
+      --green-100: #1f4029;
+      --line: rgba(140, 199, 155, 0.22);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink-900);
+    font-family: "Inter", -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 36px 28px 28px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(23, 48, 31, 0.08);
+  }
+  .spinner {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 20px;
+    border-radius: 50%;
+    border: 4px solid var(--green-100);
+    border-top-color: var(--green-700);
+    animation: girar 1s linear infinite;
+  }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+  h1 {
+    font-family: "Fraunces", Georgia, serif;
+    font-weight: 600;
+    font-size: 1.6rem;
+    margin: 0 0 10px;
+  }
+  p { color: var(--ink-600); line-height: 1.55; margin: 0 0 14px; }
+  .status { font-size: 0.88rem; min-height: 1.4em; margin-bottom: 18px; }
+  button {
+    font: inherit;
+    font-weight: 600;
+    color: #fff;
+    background: #2b5a38;
+    border: 0;
+    border-radius: 10px;
+    padding: 11px 22px;
+    cursor: pointer;
+  }
+  button:hover { background: #1f4029; }
+  button:focus-visible { outline: 3px solid #8cc79b; outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <main class="card" role="main">
+    <div class="spinner" aria-hidden="true"></div>
+    <h1>Sistema atualizando</h1>
+    <p>Estamos instalando uma nova versão da plataforma. Isso costuma levar só alguns minutos.</p>
+    <p>Tente novamente daqui a pouco. Esta página recarrega sozinha quando o sistema voltar.</p>
+    <div class="status" id="status" aria-live="polite"></div>
+    <button type="button" onclick="location.reload()">Tentar agora</button>
+  </main>
+<script>
+  // Confere a cada 15 s se o app voltou; só recarrega quando a própria URL
+  // deixar de responder 5xx, para não perder o que o usuário tinha aberto.
+  (function () {
+    var status = document.getElementById('status');
+    var intervalo = 15;
+    var restante = intervalo;
+
+    var verificando = false;
+
+    function verificar() {
+      verificando = true;
+      status.textContent = 'Verificando…';
+      fetch(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
+        .then(function (r) {
+          if (r.status < 500) { location.reload(); }
+        })
+        .catch(function () {})
+        .then(function () { verificando = false; restante = intervalo; });
+    }
+
+    setInterval(function () {
+      if (verificando) { return; }
+      restante -= 1;
+      if (restante <= 0) { verificar(); return; }
+      status.textContent = 'Nova tentativa automática em ' + restante + ' s';
+    }, 1000);
+  })();
+</script>
+</body>
+</html>
