@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/landing_page.css' %}?v=20261130b">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/results.css' %}?v=20261204">
-    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/map_3d_view.css' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/map_3d_view.css' %}?v=20261215a">
     <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/results_workspace.css' %}?v=20261214">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link href='https://unpkg.com/leaflet-fullscreen@1.0.2/dist/leaflet.fullscreen.css' rel='stylesheet' />
@@ -372,7 +372,7 @@
     <script src="{% static 'analysis/js/map_thematic.js' %}?v=20261214"></script>
     <script src="{% static 'analysis/js/image_export.js' %}"></script>
     <script src="{% static 'analysis/js/download_area.js' %}"></script>
-    <script src="{% static 'analysis/js/map_3d_view.js' %}?v=20261214b"></script>
+    <script src="{% static 'analysis/js/map_3d_view.js' %}?v=20261215a"></script>
     {{ map_items|json_script:"map-items" }}
     {{ imagery|json_script:"map-imagery" }}
     {% endif %}

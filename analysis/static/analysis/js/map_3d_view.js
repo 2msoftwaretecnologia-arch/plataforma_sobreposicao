@@ -142,7 +142,10 @@
         center: '<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
         expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
         shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
-        close: '<path d="M6 6l12 12M18 6 6 18"/>'
+        close: '<path d="M6 6l12 12M18 6 6 18"/>',
+        film: '<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h10A1.5 1.5 0 0 1 16 7.5v9a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 3 16.5Z"/><path d="m16 10.5 5-3v9l-5-3"/>',
+        rec: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
+        stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5"/>'
     };
 
     // Botão com ícone e texto; o texto também vira o nome acessível/dica.
@@ -230,6 +233,16 @@
         el.orbit = iconButton(actions, 'm3d-btn', ICONS.orbit, 'Girar', 'Girar a câmera ao redor da propriedade');
         el.orbit.setAttribute('aria-pressed', 'false');
         el.reset = iconButton(actions, 'm3d-btn', ICONS.center, 'Recentralizar', 'Voltar a câmera para a propriedade');
+        el.film = iconButton(actions, 'm3d-btn m3d-film-btn', ICONS.film, 'Sobrevoo', 'Sobrevoo cinematográfico: a câmera desce e voa rente ao imóvel');
+        el.film.addEventListener('click', function () {
+            // Lado a lado o sobrevoo ocupa a tela toda.
+            if (state.mode !== 'full') {
+                state.pendingFilm = true;
+                enter('full', { opener: el.film });
+            } else {
+                playFilm(false);
+            }
+        });
         el.expand = iconButton(actions, 'm3d-btn', ICONS.expand, 'Tela cheia', 'Tela cheia');
         el.expand.hidden = true;
         // Lado a lado: a tela cheia leva os dois mapas juntos. Sem a API de
@@ -246,6 +259,8 @@
         el.hint = create('div', 'm3d-hint', root,
             'Clique direito e arraste (ou Ctrl + arrastar) para girar e inclinar · roda do mouse para aproximar');
 
+        buildFilmOverlay(root);
+
         el.status = create('div', 'm3d-status', root);
         el.status.setAttribute('role', 'status');
         el.status.hidden = true;
@@ -258,7 +273,9 @@
             if (state.map) state.map.setTerrain({ source: 'terrain', exaggeration: Number(el.relief.value) });
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && !root.hidden && state.mode === 'full') close();
+            if (e.key !== 'Escape' || root.hidden) return;
+            if (film) { stopFilm(); return; }
+            if (state.mode === 'full') close();
         });
         global.addEventListener('resize', placeLegend);
 
@@ -963,6 +980,7 @@
         ['mousedown', 'touchstart', 'wheel'].forEach(function (ev) {
             map.getCanvasContainer().addEventListener(ev, function () {
                 state.intro = null;
+                stopFilm();
                 stopOrbit();
             }, { passive: true });
         });
@@ -1458,6 +1476,390 @@
     }
 
     // =====================================================================
+    // Sobrevoo: um "filme" da propriedade. A câmera parte do alto, desce
+    // inclinando como um drone, dá uma volta rente ao contorno (olhando para
+    // o meio do imóvel, com a borda em primeiro plano) e termina afastando
+    // para mostrar a área inteira. "Gravar vídeo" refaz o voo gravando a
+    // tela 3D (MediaRecorder) e baixa o arquivo no fim.
+    // =====================================================================
+
+    var FILM = {
+        approach: 7000,   // descida do alto até a borda do imóvel
+        orbit: 32000,     // volta completa rente ao contorno
+        reveal: 6000,     // afastamento final
+        hold: 1500,       // quadro parado no fim
+        pitch: 70,
+        startAz: 205,     // a câmera começa a sudoeste, olhando para nordeste
+        bins: 72          // raio do contorno a cada 5°
+    };
+    var film = null;
+    var filmSeq = 0;
+
+    function buildFilmOverlay(root) {
+        var box = el.filmBox = create('div', 'm3d-cinema', root);
+        box.hidden = true;
+        create('div', 'm3d-cinema-bar m3d-cinema-bar--top', box);
+        create('div', 'm3d-cinema-bar m3d-cinema-bar--bottom', box);
+
+        var ctl = create('div', 'm3d-cinema-ctl', box);
+        el.filmRecBadge = create('span', 'm3d-cinema-rec', ctl, 'Gravando');
+        el.filmRecBadge.hidden = true;
+        el.filmRecord = iconButton(ctl, 'm3d-btn', ICONS.rec, 'Gravar vídeo', 'Recomeçar o sobrevoo gravando um vídeo para baixar');
+        el.filmRecord.addEventListener('click', function () { playFilm(true); });
+        el.filmStop = iconButton(ctl, 'm3d-btn m3d-close', ICONS.stop, 'Parar', 'Parar o sobrevoo (Esc)');
+        el.filmStop.addEventListener('click', function () { stopFilm(); });
+
+        var card = el.filmCard = create('div', 'm3d-cinema-card', box);
+        create('span', 'm3d-cinema-kicker', card, 'Sobrevoo 3D');
+        el.filmTitle = create('strong', '', card);
+        el.filmMeta = create('span', 'm3d-cinema-meta', card);
+
+        // Antes de gravar, a câmera passa pelos pontos do voo para baixar as
+        // imagens de perto; esta capa esconde os saltos.
+        el.filmPrep = create('div', 'm3d-cinema-prep', box);
+        el.filmPrepText = create('span', '', el.filmPrep);
+        el.filmPrep.hidden = true;
+
+        el.filmProgress = create('div', 'm3d-cinema-progress', box);
+        el.filmProgressBar = create('i', '', el.filmProgress);
+    }
+
+    function playPendingFilm() {
+        if (!state.pendingFilm) return;
+        state.pendingFilm = false;
+        playFilm(false);
+    }
+
+    function setCinema(on) {
+        el.root.classList.toggle('m3d--cinema', on);
+        el.filmBox.hidden = !on;
+        el.film.classList.toggle('is-on', on);
+        if (!on) {
+            el.filmPrep.hidden = true;
+            el.filmCard.classList.remove('is-shown');
+            el.filmRecBadge.hidden = true;
+        }
+    }
+
+    function easeInOutSine(t) { return -(Math.cos(Math.PI * t) - 1) / 2; }
+    function easeInOutCubic(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+
+    // Contorno do imóvel em volta do centro: para cada direção (azimute), a
+    // que distância fica a borda. A câmera segue esse raio, então o voo
+    // acompanha o formato da área em vez de um círculo.
+    function propertyShape() {
+        var feats = targetFeatures();
+        var bounds = boundsOf(feats);
+        if (!bounds) {
+            var c = state.map.getCenter();
+            bounds = [[c.lng, c.lat], [c.lng, c.lat]];
+        }
+        var c0 = [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2];
+        var kx = Math.cos(c0[1] * Math.PI / 180) * 111320, ky = 110540;
+        var rings = [];
+        function toXY(p) { return [(p[0] - c0[0]) * kx, (p[1] - c0[1]) * ky]; }
+        function walk(g) {
+            if (!g) return;
+            if (g.type === 'GeometryCollection') { g.geometries.forEach(walk); return; }
+            var cs = g.coordinates;
+            if (g.type === 'Polygon') rings.push(cs[0].map(toXY));
+            else if (g.type === 'MultiPolygon') cs.forEach(function (poly) { rings.push(poly[0].map(toXY)); });
+            else if (g.type === 'LineString') rings.push(cs.map(toXY));
+            else if (g.type === 'MultiLineString') cs.forEach(function (l) { rings.push(l.map(toXY)); });
+            else if (g.type === 'Point') rings.push([toXY(cs)]);
+            else if (g.type === 'MultiPoint') rings.push(cs.map(toXY));
+        }
+        feats.forEach(function (f) { walk(f.geometry); });
+
+        var n = FILM.bins, r = [], i;
+        for (i = 0; i < n; i++) r.push(0);
+        function add(x, y) {
+            var d = Math.sqrt(x * x + y * y);
+            if (d < 1) return;
+            var az = Math.atan2(x, y) / (2 * Math.PI);
+            var k = Math.floor(((az % 1) + 1) % 1 * n) % n;
+            if (d > r[k]) r[k] = d;
+        }
+        var diag = Math.max(Math.abs(bounds[1][0] - bounds[0][0]) * kx, Math.abs(bounds[1][1] - bounds[0][1]) * ky);
+        var step = Math.max(diag / 400, 1);
+        rings.forEach(function (ring) {
+            if (ring.length === 1) { add(ring[0][0], ring[0][1]); return; }
+            for (var j = 1; j < ring.length; j++) {
+                var a = ring[j - 1], b = ring[j];
+                var len = Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2));
+                var parts = Math.max(1, Math.ceil(len / step));
+                for (var q = 0; q <= parts; q++) {
+                    add(a[0] + (b[0] - a[0]) * q / parts, a[1] + (b[1] - a[1]) * q / parts);
+                }
+            }
+        });
+
+        // Direções sem borda (ponto, linha): completa pelos vizinhos.
+        var filled = r.filter(function (v) { return v > 0; });
+        if (!filled.length) {
+            for (i = 0; i < n; i++) r[i] = 250;
+        } else {
+            var known = [];
+            for (i = 0; i < n; i++) if (r[i] > 0) known.push(i);
+            var orig = r.slice();
+            for (i = 0; i < n; i++) {
+                if (orig[i] > 0) continue;
+                var prev = null, next = null;
+                for (var s1 = 1; s1 < n && prev === null; s1++) if (orig[(i - s1 + n) % n] > 0) prev = s1;
+                for (var s2 = 1; s2 < n && next === null; s2++) if (orig[(i + s2) % n] > 0) next = s2;
+                var vp = orig[(i - prev + n) % n], vn = orig[(i + next) % n];
+                r[i] = vp + (vn - vp) * prev / (prev + next);
+            }
+        }
+        // Suaviza: uma borda recortada faria a câmera dar trancos.
+        for (var pass = 0; pass < 3; pass++) {
+            var src = r.slice();
+            for (i = 0; i < n; i++) {
+                var sum = 0;
+                for (var w = -2; w <= 2; w++) sum += src[(i + w + n) % n];
+                r[i] = sum / 5;
+            }
+        }
+        var maxR = Math.max.apply(null, r);
+        var minR = Math.max(maxR * 0.35, 60);
+        r = r.map(function (v) { return Math.max(v, minR); });
+        return { center: c0, kx: kx, ky: ky, r: r, maxR: Math.max(maxR, 60), bounds: bounds, single: diag < 1 };
+    }
+
+    function radiusAt(shape, azDeg) {
+        var n = shape.r.length;
+        var f = (((azDeg / 360) % 1) + 1) % 1 * n;
+        var i = Math.floor(f) % n, t = f - Math.floor(f);
+        return shape.r[i] + (shape.r[(i + 1) % n] - shape.r[i]) * t;
+    }
+
+    function lngLatAt(shape, azDeg, dist) {
+        var a = azDeg * Math.PI / 180;
+        return [shape.center[0] + Math.sin(a) * dist / shape.kx, shape.center[1] + Math.cos(a) * dist / shape.ky];
+    }
+
+    // Zoom em que a largura da tela mostra `meters` no chão, no centro.
+    function zoomForWidth(meters, lat) {
+        var w = Math.max(el.root.clientWidth, 320);
+        return Math.log(40075016 * Math.cos(lat * Math.PI / 180) * w / (512 * meters)) / Math.LN2;
+    }
+
+    // Ponto do voo rente ao contorno: o alvo fica um pouco para dentro da
+    // borda e a câmera, do lado de fora, olha para o centro do imóvel.
+    function orbitPose(shape, zoom, az, t) {
+        var wave = Math.sin(2 * Math.PI * t);
+        return {
+            center: lngLatAt(shape, az, radiusAt(shape, az) * 0.8),
+            zoom: zoom + 0.25 * wave,
+            pitch: FILM.pitch + 5 * Math.sin(4 * Math.PI * t) * (1 - Math.abs(wave) * 0.4),
+            bearing: az + 180
+        };
+    }
+
+    function propertyCaption() {
+        var feats = targetFeatures();
+        var p = (feats[0] && feats[0].properties) || {};
+        var title = p._label || p._fonte || 'Área analisada';
+        return { title: title, meta: p._area ? 'Área: ' + p._area : '' };
+    }
+
+    function playFilm(record) {
+        var map = state.map;
+        if (!map) return;
+        stopFilm(true);
+        stopOrbit();
+        state.intro = null;
+
+        var id = ++filmSeq;
+        film = { id: id, raf: 0, timer: 0, rec: null };
+        var shape = propertyShape();
+        var lat = shape.center[1];
+        var closeZoom = Math.min(Math.max(zoomForWidth(shape.maxR * 1.3, lat), 12), 18);
+        var overview = shape.single
+            ? { center: shape.center, zoom: 16.5 }
+            : map.cameraForBounds(shape.bounds, { padding: 70, maxZoom: 18 }) || { center: shape.center, zoom: closeZoom - 1 };
+        var az0 = FILM.startAz;
+        var reduce = reduceMotion();
+
+        var cap = propertyCaption();
+        el.filmTitle.textContent = cap.title;
+        el.filmMeta.textContent = cap.meta;
+        el.filmMeta.hidden = !cap.meta;
+        el.filmRecBadge.hidden = true;
+        el.filmRecord.hidden = !!record;
+        el.filmProgressBar.style.transform = 'scaleX(0)';
+        setCinema(true);
+        if (global.registrarUso) global.registrarUso('sobrevoo_3d', record ? 'Gravar vídeo' : 'Assistir');
+
+        var total = FILM.approach + FILM.orbit + FILM.reveal;
+        var started = 0;
+        function progress(ms) {
+            el.filmProgressBar.style.transform = 'scaleX(' + Math.min(ms / total, 1).toFixed(4) + ')';
+        }
+        function alive() { return film && film.id === id; }
+
+        // 1) Do alto, de cima para baixo.
+        var high = { center: shape.center, zoom: Math.max(overview.zoom - 3.2, 3), pitch: 0, bearing: 0 };
+
+        // Gravando: passa antes pelos pontos do voo (volta rente e vista
+        // final), esperando as imagens de cada um, para o vídeo não sair
+        // borrado. Assistindo, começa na hora.
+        var stops = [];
+        if (record && !reduce) {
+            for (var k = 0; k < 8; k++) stops.push(orbitPose(shape, closeZoom, az0 + k * 45, k / 8));
+            stops.push({ center: overview.center, zoom: overview.zoom - 0.1, pitch: 52, bearing: az0 + 35 });
+        }
+        stops.push(high);
+        el.filmPrep.hidden = stops.length < 2;
+        var stopIdx = 0;
+        function nextStop() {
+            if (!alive()) return;
+            var pose = stops[stopIdx++];
+            var last = stopIdx === stops.length;
+            el.filmPrepText.textContent = 'Preparando as imagens do voo… ' + Math.round(100 * (stopIdx - 1) / stops.length) + '%';
+            map.jumpTo(pose);
+            var done = false;
+            function go() {
+                if (done || !alive()) return;
+                done = true;
+                global.clearTimeout(film.timer);
+                if (last) begin(); else nextStop();
+            }
+            film.timer = global.setTimeout(go, 4000);
+            map.once('idle', function () { global.setTimeout(go, last ? 400 : 0); });
+        }
+        nextStop();
+
+        // Começa (e grava) com a imagem do alto já carregada.
+        var begun = false;
+        function begin() {
+            if (begun || !alive()) return;
+            begun = true;
+            el.filmPrep.hidden = true;
+            if (record) {
+                film.rec = startRecorder();
+                el.filmRecBadge.hidden = !film.rec;
+                if (!film.rec) {
+                    setStatus('Este navegador não grava vídeo da tela 3D. Use o Chrome ou o Edge.', true);
+                    global.setTimeout(function () { setStatus(''); }, 4000);
+                }
+            }
+            started = performance.now();
+            approach();
+        }
+
+        function approach() {
+            var start = orbitPose(shape, closeZoom, az0, 0);
+            if (reduce) { map.jumpTo(start); orbit(); return; }
+            map.flyTo(Object.assign({ duration: FILM.approach, curve: 1.25, essential: true }, start));
+            tick(function () { return performance.now() - started; }, FILM.approach, orbit);
+        }
+
+        // Atualiza a barra de progresso enquanto um flyTo/easeTo anda e
+        // segue para a próxima etapa no tempo certo (o moveend não serve: o
+        // flyTo também termina quando alguém o interrompe).
+        function tick(elapsed, until, next) {
+            function step() {
+                if (!alive()) return;
+                var ms = elapsed();
+                progress(ms);
+                if (ms >= until) { next(); return; }
+                film.raf = global.requestAnimationFrame(step);
+            }
+            film.raf = global.requestAnimationFrame(step);
+        }
+
+        // 2) A volta rente ao contorno.
+        function orbit() {
+            if (!alive()) return;
+            var t0 = performance.now();
+            el.filmCard.classList.add('is-shown');
+            function step(now) {
+                if (!alive()) return;
+                var t = Math.min((now - t0) / FILM.orbit, 1);
+                var az = az0 + 360 * easeInOutSine(t);
+                map.jumpTo(orbitPose(shape, closeZoom, az, t));
+                progress(FILM.approach + t * FILM.orbit);
+                if (t >= 1) { reveal(az); return; }
+                film.raf = global.requestAnimationFrame(step);
+            }
+            film.raf = global.requestAnimationFrame(step);
+        }
+
+        // 3) Afasta e mostra o imóvel inteiro, ainda inclinado.
+        function reveal(az) {
+            el.filmCard.classList.remove('is-shown');
+            var end = { center: overview.center, zoom: overview.zoom - 0.1, pitch: 52, bearing: az + 180 + 35 };
+            if (reduce) { map.jumpTo(end); finish(); return; }
+            map.easeTo(Object.assign({ duration: FILM.reveal, easing: easeInOutCubic, essential: true }, end));
+            var t0 = performance.now();
+            tick(function () { return FILM.approach + FILM.orbit + performance.now() - t0; }, total, function () {
+                film.timer = global.setTimeout(finish, FILM.hold);
+            });
+        }
+
+        function finish() {
+            if (!alive()) return;
+            progress(total);
+            var rec = film.rec;
+            film.rec = null;
+            if (rec) stopRecorder(rec, true, cap.title);
+            stopFilm();
+        }
+    }
+
+    // `quiet`: vai começar outro sobrevoo em seguida (não mexe na tela).
+    function stopFilm(quiet) {
+        if (!film) return;
+        var f = film;
+        film = null;
+        global.cancelAnimationFrame(f.raf);
+        global.clearTimeout(f.timer);
+        if (f.rec) stopRecorder(f.rec, false);
+        if (state.map && state.map.isMoving()) state.map.stop();
+        if (!quiet) setCinema(false);
+    }
+
+    function startRecorder() {
+        var canvas = state.map && state.map.getCanvas();
+        if (!canvas || !canvas.captureStream || !global.MediaRecorder) return null;
+        var types = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1', 'video/mp4',
+            'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+        var type = types.filter(function (t) { return global.MediaRecorder.isTypeSupported(t); })[0];
+        if (!type) return null;
+        try {
+            var stream = canvas.captureStream(30);
+            var rec = new global.MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 12000000 });
+            var r = { rec: rec, stream: stream, chunks: [], type: type };
+            rec.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
+            rec.start(1000);
+            return r;
+        } catch (e) {
+            if (global.console) console.warn('[sobrevoo] gravação indisponível', e);
+            return null;
+        }
+    }
+
+    function stopRecorder(r, save, title) {
+        r.rec.onstop = function () {
+            r.stream.getTracks().forEach(function (t) { t.stop(); });
+            if (!save || !r.chunks.length) return;
+            var blob = new Blob(r.chunks, { type: r.type.split(';')[0] });
+            var ext = r.type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+            var slug = String(title || 'imovel').normalize('NFD').replace(/[̀-ͯ]/g, '')
+                .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'imovel';
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'sobrevoo-' + slug + '.' + ext;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            global.setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+        };
+        try { r.rec.stop(); } catch (e) { /* já parado */ }
+    }
+
+    // =====================================================================
     // Comparação lado a lado: o mapa 2D (Leaflet) e o 3D seguem o mesmo
     // ponto e zoom, e as bases da análise ligadas são as mesmas.
     // =====================================================================
@@ -1627,6 +2029,7 @@
             refreshOverlays();
             thematicsFrom2D();
             startView();
+            playPendingFilm();
             return;
         }
 
@@ -1643,6 +2046,7 @@
             .then(function () {
                 setStatus('');
                 startView();
+                playPendingFilm();
             })
             .catch(function () {
                 setStatus('Não foi possível abrir a visão 3D. Confira a conexão e tente de novo.', true);
@@ -1665,6 +2069,7 @@
     }
 
     function hide() {
+        stopFilm();
         state.intro = null;
         stopOrbit();
         el.root.hidden = true;
@@ -1676,6 +2081,7 @@
     // nele); do lado a lado, fecha a comparação.
     function close() {
         if (!state.built || el.root.hidden) return;
+        stopFilm();
         if (state.mode === 'full') {
             if (state.view === 'split' || state.view === '3d') {
                 enter('split');
@@ -1921,6 +2327,11 @@
 
     global.open3dView = function (opts) { enter('full', opts); };
     global.close3dView = close;
+    // Abre a visão 3D em tela cheia e roda o sobrevoo da propriedade.
+    global.play3dFlyover = function (opts) {
+        state.pendingFilm = true;
+        enter('full', opts);
+    };
     global.install3dView = install;
     global.sync3dOverlays = overlayDataFrom2D;
     global.loadMaplibreGl = loadMaplibre;
