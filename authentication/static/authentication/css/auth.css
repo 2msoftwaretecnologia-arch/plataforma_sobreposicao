@@ -5,15 +5,61 @@
  * faz em landing.css: a cena de satélite à direita sumindo no verde.
  */
 
-/* ===== Topo ===== */
+/* ===== Topo: transparente, por cima da cena (não mais a faixa creme) ===== */
+.auth-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, rgba(10, 22, 14, 0.62) 0%, rgba(10, 22, 14, 0.28) 70%, rgba(10, 22, 14, 0) 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 1px solid rgba(251, 248, 240, 0.1);
+}
+
+.auth-topbar .nav-links { color: rgba(251, 248, 240, 0.78); }
+
+.auth-topbar .nav-links a {
+  position: relative;
+  transition: color .2s ease;
+}
+
+.auth-topbar .nav-links a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--gold-400);
+  transform: scaleX(0);
+  transition: transform .2s ease;
+}
+
+.auth-topbar .nav-links a:hover { color: var(--cream-50); }
+.auth-topbar .nav-links a:hover::after { transform: scaleX(1); }
+
 .auth-nav .nav-actions .btn {
   padding: 11px 20px;
   font-size: 14.5px;
 }
 
+/* "Entrar" / "Sair" em contorno claro sobre o fundo escuro. */
+.auth-topbar .btn-outline-green,
+.auth-topbar button.btn.btn-outline-green {
+  border: 1.5px solid rgba(251, 248, 240, 0.45);
+  color: var(--cream-50);
+}
+
+.auth-topbar .btn-outline-green:hover {
+  border-color: var(--gold-400);
+  color: var(--gold-400);
+}
+
 .auth-nav-hint {
   font-size: 14px;
-  color: var(--ink-500);
+  color: rgba(251, 248, 240, 0.7);
   margin-right: 2px;
 }
 
@@ -27,8 +73,10 @@ button.btn {
 button.btn.btn-outline-green { border: 1.5px solid rgba(43, 90, 56, 0.35); }
 
 /* ===== Hero com a cena ===== */
+/* A cena começa no topo da página; o padding guarda o lugar do topo. */
 .auth-hero {
-  min-height: calc(100vh - 75px);
+  min-height: 100vh;
+  padding-top: 86px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -833,7 +881,7 @@ button.btn.btn-outline-green { border: 1.5px solid rgba(43, 90, 56, 0.35); }
   .auth-nav .nav-actions .btn { padding: 9px 15px; font-size: 14px; }
   .auth-nav-hint { display: none; }
 
-  .auth-hero { min-height: 0; }
+  .auth-hero { min-height: 0; padding-top: 68px; }
   .auth-grid,
   .auth-grid.has-pitch { padding: 28px 0 52px; gap: 24px; }
   .auth-pitch .hero-badge { margin-bottom: 16px; }
