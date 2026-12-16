@@ -208,7 +208,7 @@ python clean_pycache.py
 - `requirements.txt`: dependências Python.
 - `Dockerfile`: imagem da aplicação com Python, GDAL, GEOS, PROJ, dependências e uWSGI.
 - `docker-compose.yml`: orquestra app, RabbitMQ, worker, beat e Nginx.
-- `nginx.docker.conf`: proxy Nginx para a aplicação e arquivos estáticos/mídia.
+- `nginx/`: configuração do proxy Nginx (`default.conf`) e página "Sistema atualizando" mostrada durante o deploy.
 - `uwsgi.ini`: configuração do uWSGI.
 - `clean_pycache.py`: script para remover `__pycache__`, `.pyc` e `.pyo`.
 - `car_data.json`: arquivo gerado em runtime com dados de análise extraídos de PDF/CAR.
