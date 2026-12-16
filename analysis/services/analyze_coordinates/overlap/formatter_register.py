@@ -54,12 +54,22 @@ from state_layers.models import (
     StateSuppressionAuthorization,
     StateConservationUnit,
     StateDeforestationAlert,
+    IcmbioEmbargo,
+    NationalConservationUnit,
+    PublicForest,
+    MiningProcess,
+    Cave,
 )
 from state_layers.services.formatters import (
     StateEmbargoFormatter,
     StateSuppressionAuthorizationFormatter,
     StateConservationUnitFormatter,
     StateDeforestationAlertFormatter,
+    IcmbioEmbargoFormatter,
+    NationalConservationUnitFormatter,
+    PublicForestFormatter,
+    MiningProcessFormatter,
+    CaveFormatter,
 )
 from seplan.models import Ipuca, Highways
 from seplan.services.formatter.ipuca import IpucaFormatter
@@ -132,6 +142,11 @@ class FormatterRegister:
             StateSuppressionAuthorization: StateSuppressionAuthorizationFormatter(),
             StateConservationUnit: StateConservationUnitFormatter(),
             StateDeforestationAlert: StateDeforestationAlertFormatter(),
+            IcmbioEmbargo: IcmbioEmbargoFormatter(),
+            NationalConservationUnit: NationalConservationUnitFormatter(),
+            PublicForest: PublicForestFormatter(),
+            MiningProcess: MiningProcessFormatter(),
+            Cave: CaveFormatter(),
             Ipuca: IpucaFormatter(),
             Highways: HighwaysFormatter(),
         }

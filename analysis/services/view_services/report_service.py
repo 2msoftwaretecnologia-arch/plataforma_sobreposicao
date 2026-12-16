@@ -87,6 +87,37 @@ _BASE_GUIDE = (
         'se_encontrado': 'A área está, total ou parcialmente, dentro de uma unidade de conservação estadual. Dependendo da categoria, o uso da terra tem regras extras ou pode ser proibido.',
         'nivel': ATENCAO,
     }),
+    # Bases federais por API: antes das genéricas pelo mesmo motivo.
+    (('Embargos do ICMBio',), {
+        'titulo': 'Embargos do ICMBio',
+        'o_que_e': 'Áreas que o ICMBio, órgão que cuida das unidades de conservação federais, proibiu de usar por causa de uma infração ambiental.',
+        'se_encontrado': 'Parte da área está embargada pelo ICMBio. Nessa parte não se pode produzir até a situação ser regularizada, e o embargo pode bloquear crédito rural. Confira o termo e a situação de cada embargo.',
+        'nivel': ALERTA,
+    }),
+    (('Unidades de Conservação do Brasil',), {
+        'titulo': 'Unidades de Conservação (cadastro nacional)',
+        'o_que_e': 'Parques, reservas e APAs federais, municipais e estaduais do Cadastro Nacional de Unidades de Conservação, mantido pelo Ministério do Meio Ambiente.',
+        'se_encontrado': 'A área está, total ou parcialmente, dentro de uma unidade de conservação. Dependendo da categoria, o uso da terra tem regras extras ou pode ser proibido.',
+        'nivel': ATENCAO,
+    }),
+    (('Florestas Públicas',), {
+        'titulo': 'Florestas públicas',
+        'o_que_e': 'Florestas em terras do governo (federal, estadual ou municipal) registradas pelo Serviço Florestal Brasileiro, como glebas ainda sem destinação, assentamentos e áreas militares.',
+        'se_encontrado': 'Parte da área coincide com uma floresta pública. Terra pública não pode ser ocupada nem registrada no CAR como propriedade particular; em floresta pública não destinada isso costuma indicar ocupação irregular.',
+        'nivel': ATENCAO,
+    }),
+    (('Cavernas',), {
+        'titulo': 'Cavernas',
+        'o_que_e': 'Cavernas do Cadastro Nacional de Informações Espeleológicas (CANIE), do ICMBio. A lei protege a caverna e um raio de 250 m em volta dela.',
+        'se_encontrado': 'A área chega a menos de 250 m de uma caverna. Obras, desmatamento e outras atividades nesse raio dependem de licença e de estudo do órgão ambiental.',
+        'nivel': ATENCAO,
+    }),
+    (('Processos Minerários',), {
+        'titulo': 'Processos minerários (ANM)',
+        'o_que_e': 'Áreas com pedido ou direito de pesquisa e lavra de minérios registrados na Agência Nacional de Mineração.',
+        'se_encontrado': 'Existe processo minerário sobre parte da área. O subsolo é da União: quem tem o título pode pesquisar ou explorar o minério, com indenização ao dono da terra. Confira a fase do processo.',
+        'nivel': INFO,
+    }),
     (('Embargos', 'Embargoes'), {
         'titulo': 'Embargos do IBAMA',
         'o_que_e': 'Áreas que o IBAMA proibiu de usar por causa de uma infração ambiental, como desmatar sem autorização.',
@@ -489,9 +520,9 @@ def build_checklist(bases, rl, demonstrativo, recibo, uso_solo=None, limite=TOLE
         _overlap_check(
             _find_bases(bases, 'Embargos', 'Embargoes'),
             'A área tem embargo ambiental?', ALERTA, 'Sim',
-            'Embargo é uma proibição de uso aplicada pelo IBAMA ou pelo órgão ambiental do estado '
+            'Embargo é uma proibição de uso aplicada pelo IBAMA, pelo ICMBio ou pelo órgão ambiental do estado '
             'após uma infração ambiental. Enquanto durar, a parte embargada não pode ser usada para produzir.',
-            'Não há embargo do IBAMA nem dos órgãos estaduais registrado dentro da área.',
+            'Não há embargo do IBAMA, do ICMBio nem dos órgãos estaduais registrado dentro da área.',
         ),
         _overlap_check(
             _find_bases(bases, 'Mapbiomas', 'MapBiomas', 'Alertas de Desmatamento em Tempo Real',

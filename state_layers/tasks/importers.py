@@ -3,7 +3,11 @@
 Cada base junta várias camadas, de servidores estaduais diferentes, que caem
 com frequência. Por isso a atualização é por camada: a que responder é
 recarregada; a que falhar mantém no banco o que já tinha, e a falha vai para
-o log. Só dá erro quando nenhuma camada responde."""
+o log. Só dá erro quando nenhuma camada responde.
+
+As bases federais (`state_layers/national_sources.py`) usam o mesmo esquema;
+os processos minerários seguem o PRODES: só o Tocantins é importado, o resto
+vem ao vivo na análise (ver `live_layers`)."""
 import logging
 
 from django.core.cache import cache
@@ -12,8 +16,13 @@ from django.db import connection, models, transaction
 from control_panel.layer_updates import record_layer_update
 from kernel.service.bulk_shapefile_importer import SRID, BulkShapefileImporter
 from kernel.utils import model_count_cache_key
-from state_layers import sources
+from state_layers import national_sources, sources
 from state_layers.models import (
+    Cave,
+    IcmbioEmbargo,
+    MiningProcess,
+    NationalConservationUnit,
+    PublicForest,
     StateConservationUnit,
     StateDeforestationAlert,
     StateEmbargo,
@@ -40,14 +49,18 @@ class _StateLayerImporter(BulkShapefileImporter):
 
     def _build(self, src, row, user, limits):
         fields = src.mapper(row)
+        # UF e órgão vêm da camada, a não ser que o mapeador traga os da
+        # própria feição (bases federais, que cobrem vários estados).
+        model_fields = {f.name for f in self.model._meta.get_fields()}
+        for name, default in (("uf", src.uf), ("agency", src.agency)):
+            if name in model_fields and not fields.get(name):
+                fields[name] = default
         for name, value in fields.items():
             if isinstance(value, str) and name in limits:
                 fields[name] = value[: limits[name]]
         wkt = row.geometry.wkt
         instance = self.model(
             **fields,
-            uf=src.uf,
-            agency=src.agency,
             geometry=wkt,
             created_by=user,
             source=src.label,
@@ -131,3 +144,66 @@ class StateDeforestationAlertImporter(_StateLayerImporter):
 
     def get_sources(self):
         return sources.ALERT_SOURCES
+
+
+class IcmbioEmbargoImporter(_StateLayerImporter):
+    model = IcmbioEmbargo
+
+    def missing_archive_message(self):
+        return "Esta base vem da API da INDE e não usa arquivo."
+
+    def get_sources(self):
+        return national_sources.ICMBIO_EMBARGO_SOURCES
+
+
+class NationalConservationUnitImporter(_StateLayerImporter):
+    model = NationalConservationUnit
+
+    def missing_archive_message(self):
+        return "Esta base vem da API da INDE e não usa arquivo."
+
+    def get_sources(self):
+        return national_sources.CNUC_SOURCES
+
+
+class PublicForestImporter(_StateLayerImporter):
+    model = PublicForest
+
+    def missing_archive_message(self):
+        return "Esta base vem da API do Serviço Florestal Brasileiro e não usa arquivo."
+
+    def get_sources(self):
+        return national_sources.CNFP_SOURCES
+
+
+class CaveImporter(_StateLayerImporter):
+    model = Cave
+
+    def missing_archive_message(self):
+        return "Esta base vem da API da INDE e não usa arquivo."
+
+    def get_sources(self):
+        return national_sources.CAVE_SOURCES
+
+
+class MiningProcessImporter(BulkShapefileImporter):
+    """Processos minerários do Tocantins (SIGMINE/ANM). Fora do TO a análise
+    consulta ao vivo só o retângulo da área (ver `live_layers`)."""
+    model = MiningProcess
+    source = "SIGMINE (ANM)"
+
+    def missing_archive_message(self):
+        return "Esta base vem da API do SIGMINE (ANM) e não usa arquivo."
+
+    def load_dataframe(self):
+        return national_sources.fetch_mining(where="UF='TO'")
+
+    def natural_key(self, row):
+        return row.get("processo")
+
+    def format_fields(self, row):
+        fields = national_sources.mining_fields(row)
+        for f in self.model._meta.get_fields():
+            if isinstance(f, models.CharField) and f.max_length and isinstance(fields.get(f.name), str):
+                fields[f.name] = fields[f.name][: f.max_length]
+        return fields

@@ -1,5 +1,6 @@
 {% load report_extras %}
-{# Bases estaduais (state_layers): embargos, autorizações de supressão, UCs e alertas. #}
+{# Bases estaduais e federais por API (state_layers): embargos, autorizações de supressão, UCs, alertas,
+   florestas públicas, processos minerários e cavernas. #}
 <div class="record-list">
     {% for item in items %}
     <div class="record-card">
@@ -8,6 +9,9 @@
                 <span class="record-card__title">
                     {% if item.nome_uc %}{{ item.nome_uc }}
                     {% elif item.numero_termo %}Embargo nº {{ item.numero_termo }}
+                    {% elif item.nome_caverna or item.numero_canie %}Caverna {{ item.nome_caverna|default:item.numero_canie }}
+                    {% elif item.processo_minerario %}Processo minerário {{ item.processo_minerario }}
+                    {% elif item.destinacao %}Floresta pública — {{ item.destinacao }}
                     {% elif item.tipo_autorizacao %}{{ item.tipo_autorizacao }}{% if item.numero_autorizacao %} nº {{ item.numero_autorizacao }}{% endif %}
                     {% elif item.tipo_alerta %}{{ item.tipo_alerta }}{% if item.id_alerta %} — alerta {{ item.id_alerta }}{% endif %}
                     {% else %}{{ item.item_info|default:"-" }}{% endif %}
@@ -15,11 +19,22 @@
                 <span class="record-card__subtitle">{{ item.orgao|default:"-" }}{% if item.uf %} · {{ item.uf }}{% endif %}{% if item.municipio %} · {{ item.municipio }}{% endif %}</span>
             </div>
             <div class="record-card__tags">
-                <span class="badge{% if item.numero_termo or item.tipo_alerta %} badge--negative{% endif %}">{{ item.area|ha }} na área</span>
+                <span class="badge{% if item.numero_termo or item.tipo_alerta %} badge--negative{% endif %}">{% if item.numero_canie %}raio de 250 m: {% endif %}{{ item.area|ha }} na área</span>
             </div>
         </div>
         <dl class="record-card__fields">
             {% if item.processo %}<div><dt>Processo</dt><dd>{{ item.processo }}</dd></div>{% endif %}
+            {% if item.auto_infracao %}<div><dt>Auto de infração</dt><dd>{{ item.auto_infracao }}</dd></div>{% endif %}
+            {% if item.nome_uc_embargo %}<div class="record-card__wide"><dt>Unidade de conservação</dt><dd>{{ item.nome_uc_embargo }}</dd></div>{% endif %}
+            {% if item.esfera %}<div><dt>Esfera</dt><dd>{{ item.esfera }}</dd></div>{% endif %}
+            {% if item.codigo_cnuc %}<div><dt>Código CNUC</dt><dd>{{ item.codigo_cnuc }}</dd></div>{% endif %}
+            {% if item.codigo_floresta %}<div class="record-card__wide"><dt>Código</dt><dd>{{ item.codigo_floresta }}</dd></div>{% endif %}
+            {% if item.estagio %}<div><dt>Estágio</dt><dd>{{ item.estagio }}</dd></div>{% endif %}
+            {% if item.bioma %}<div><dt>Bioma</dt><dd>{{ item.bioma }}</dd></div>{% endif %}
+            {% if item.fase %}<div class="record-card__wide"><dt>Fase</dt><dd>{{ item.fase }}</dd></div>{% endif %}
+            {% if item.substancia %}<div><dt>Substância</dt><dd>{{ item.substancia }}{% if item.uso_mineral %} ({{ item.uso_mineral }}){% endif %}</dd></div>{% endif %}
+            {% if item.numero_canie %}<div class="record-card__wide"><dt>Nº CANIE</dt><dd>{{ item.numero_canie }}</dd></div>{% endif %}
+            {% if item.validacao %}<div><dt>Validação</dt><dd>{{ item.validacao }}</dd></div>{% endif %}
             {% if item.data_embargo %}<div><dt>Data</dt><dd>{{ item.data_embargo }}</dd></div>{% endif %}
             {% if item.data_emissao %}<div><dt>Emissão</dt><dd>{{ item.data_emissao }}</dd></div>{% endif %}
             {% if item.data_validade %}<div><dt>Validade</dt><dd>{{ item.data_validade }}</dd></div>{% endif %}
@@ -32,6 +47,8 @@
             {% if item.categoria %}<div class="record-card__wide"><dt>Categoria</dt><dd>{{ item.categoria }}{% if item.grupo %} ({{ item.grupo }}){% endif %}</dd></div>{% endif %}
             {% if item.ato_legal %}<div class="record-card__full"><dt>Ato legal</dt><dd>{{ item.ato_legal }}</dd></div>{% endif %}
             {% if item.infracao %}<div class="record-card__full"><dt>Infração</dt><dd>{{ item.infracao }}</dd></div>{% endif %}
+            {% if item.sancao %}<div class="record-card__full"><dt>Sanção</dt><dd>{{ item.sancao }}</dd></div>{% endif %}
+            {% if item.ultimo_evento %}<div class="record-card__full"><dt>Último evento</dt><dd>{{ item.ultimo_evento }}</dd></div>{% endif %}
             {% if item.finalidade %}<div class="record-card__full"><dt>Finalidade</dt><dd>{{ item.finalidade }}</dd></div>{% endif %}
         </dl>
     </div>

@@ -2,9 +2,9 @@
 
 Cada `Source` é uma camada de um estado: de onde baixar (WFS de GeoServer ou
 ArcGIS REST), como filtrar e como transformar uma feição nos campos do
-Model (ver `state_layers/models.py`). Endereços testados em 14/12/2026; todos
-públicos, sem login. A SEMA-MT exige uma `authkey`, que ela mesma publica no
-site para conexão ao Geoportal (ver `SEMA_MT_AUTHKEY`).
+Model (ver `state_layers/models.py`). Endereços testados em 14/12/2026 (RJ em
+16/12/2026); todos públicos, sem login. A SEMA-MT exige uma `authkey`, que ela
+mesma publica no site para conexão ao Geoportal (ver `SEMA_MT_AUTHKEY`).
 
 Os mapeadores recebem a feição com os nomes de campo normalizados
 (`kernel.service.arcgis.normalize_columns`: minúsculas, sem acento) e só
@@ -20,7 +20,7 @@ from django.conf import settings
 from shapely.geometry import MultiPolygon
 
 from kernel.service.arcgis import fetch_arcgis_layer, normalize_columns, pick
-from kernel.service.wfs import fetch_wfs
+from kernel.service.wfs import fetch_wfs, fetch_wfs_gml
 
 # Página grande: os GeoServers estaduais aceitam (limites de 100 mil a
 # milhões por requisição) e menos páginas = menos risco de repetir/pular
@@ -44,6 +44,7 @@ PB_WFS = "https://sig.sudema.pb.gov.br/geoserver/wfs"
 MS_ARCGIS = "https://www.pinms.ms.gov.br/arcgis/rest/services/IMASUL"
 DF_ARCGIS = "https://onda.ibram.df.gov.br/server/rest/services"
 PR_ARCGIS = "https://geopr.iat.pr.gov.br/server/rest/services/00_PUBLICACOES"
+RJ_ARCGIS = "https://geoportal.inea.rj.gov.br/server/rest/services"
 
 # Ano a partir do qual o Painel Verde de SP publica uma camada por ano.
 SP_FIRST_YEAR = 2019
@@ -62,7 +63,7 @@ class Source:
     uf: str
     agency: str
     label: str  # gravado em `source`; identifica a camada (máx. 100 caracteres)
-    kind: str  # "wfs" ou "arcgis"
+    kind: str  # "wfs", "wfs_gml" (servidor sem GeoJSON) ou "arcgis"
     url: str
     layer: str = ""  # typeName do WFS (no ArcGIS a URL já é a camada)
     mapper: Callable = None
@@ -71,6 +72,7 @@ class Source:
     keep: Optional[Callable] = None  # filtro local, por feição normalizada
     extra_params: Callable = dict
     paged: bool = True  # False: o servidor recusa startIndex (vem tudo numa requisição)
+    buffer_m: Optional[float] = None  # camada de pontos: vira círculo com este raio (metros)
 
     def fetch(self):
         if self.kind == "wfs":
@@ -79,9 +81,14 @@ class Source:
                 extra_params=self.extra_params(), page_size=WFS_PAGE_SIZE, paged=self.paged,
             )
             df = normalize_columns(df)
+        elif self.kind == "wfs_gml":
+            df = fetch_wfs_gml(self.url, self.layer, extra_params=self.extra_params(), page_size=WFS_PAGE_SIZE)
+            df = normalize_columns(df.to_crs(epsg=SRID) if df.crs is not None else df)
         else:
             df = fetch_arcgis_layer(self.url, where=self.where)
         df = df[df.geometry.notna()]
+        if self.buffer_m:
+            df = buffer_points(df, self.buffer_m)
         df = df.set_geometry(df.geometry.map(polygonal))
         df = df[df.geometry.notna() & ~df.geometry.is_empty]
         if self.keep is not None and not df.empty:
@@ -90,6 +97,21 @@ class Source:
 
 
 # --- Conversões --------------------------------------------------------------
+
+SRID = 4674
+# Policônica do Brasil (SIRGAS 2000): metros, serve para o país todo.
+BRAZIL_METRIC_EPSG = 5880
+
+
+def buffer_points(df, radius_m):
+    """Pontos (cavernas) viram círculos de `radius_m` metros, em SIRGAS 2000."""
+    if df.empty:
+        return df
+    crs = df.crs or f"EPSG:{SRID}"
+    circles = df.set_crs(crs, allow_override=True).geometry.to_crs(epsg=BRAZIL_METRIC_EPSG)
+    circles = circles.buffer(radius_m, resolution=16).to_crs(epsg=SRID)
+    return df.set_geometry(circles.values).set_crs(epsg=SRID, allow_override=True)
+
 
 def polygonal(geom):
     """Só a parte de área: coleções mistas (polígono + linha/ponto, que
@@ -501,6 +523,17 @@ def _uc(name_fields, category_fields=(), group_fields=(), legal_fields=(), group
     return mapper
 
 
+def _rj_uc(r):
+    # O INEA publica o nome em maiúsculas e só o ano de criação, sem o ato.
+    criacao = text(pick(r, "criacao"))
+    return {
+        "name": text(pick(r, "nome")).title(),
+        "category": text(pick(r, "categoria")),
+        "group": text(pick(r, "tipo_1")) or text(pick(r, "tipo")).capitalize(),
+        "legal_act": f"Criada em {criacao}" if criacao else "",
+    }
+
+
 def _is_state(field_name):
     return lambda r: text(r.get(field_name)).lower() == "estadual"
 
@@ -538,6 +571,9 @@ UC_SOURCES = [
            _uc(("nome",), legal_fields=("decreto",))),
     Source("ES", "IEMA-ES", "ES — IEMA: UCs estaduais (2019)", "wfs", ES_WFS, "geonode:_2019_10_25_iema_ucs_estaduais",
            _uc(("nom_unidad",), ("tip_unidad",), legal_fields=("dcr_legisl",))),
+    Source("RJ", "INEA-RJ", "RJ — INEA: UCs estaduais", "arcgis",
+           f"{RJ_ARCGIS}/unidades_de_conservacao/FeatureServer/1",
+           mapper=_rj_uc, keep=_is_state("jurisdicao")),
 ]
 
 

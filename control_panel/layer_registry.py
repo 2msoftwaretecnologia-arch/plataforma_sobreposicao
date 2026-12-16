@@ -76,12 +76,22 @@ from state_layers.models import (
     StateSuppressionAuthorization,
     StateConservationUnit,
     StateDeforestationAlert,
+    IcmbioEmbargo,
+    NationalConservationUnit,
+    PublicForest,
+    MiningProcess,
+    Cave,
 )
 from state_layers.tasks.importers import (
     StateEmbargoImporter,
     StateSuppressionAuthorizationImporter,
     StateConservationUnitImporter,
     StateDeforestationAlertImporter,
+    IcmbioEmbargoImporter,
+    NationalConservationUnitImporter,
+    PublicForestImporter,
+    MiningProcessImporter,
+    CaveImporter,
 )
 
 from seplan.models import Highways, Ipuca
@@ -122,6 +132,11 @@ LAYER_REGISTRY = {
     "StateSuppressionAuthorization": {"model": StateSuppressionAuthorization, "importer": StateSuppressionAuthorizationImporter},
     "StateConservationUnit": {"model": StateConservationUnit, "importer": StateConservationUnitImporter},
     "StateDeforestationAlert": {"model": StateDeforestationAlert, "importer": StateDeforestationAlertImporter},
+    "IcmbioEmbargo": {"model": IcmbioEmbargo, "importer": IcmbioEmbargoImporter},
+    "NationalConservationUnit": {"model": NationalConservationUnit, "importer": NationalConservationUnitImporter},
+    "PublicForest": {"model": PublicForest, "importer": PublicForestImporter},
+    "MiningProcess": {"model": MiningProcess, "importer": MiningProcessImporter},
+    "Cave": {"model": Cave, "importer": CaveImporter},
     "Highways": {"model": Highways, "importer": HighwaysImporter},
     "Ipuca": {"model": Ipuca, "importer": IpucaImporter},
 }

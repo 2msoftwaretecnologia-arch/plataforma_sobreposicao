@@ -14,14 +14,22 @@ from analysis.templatetags.report_extras import base_icon, base_severity
 from control_panel.bases_config import BASES_CONFIG
 from control_panel.layer_registry import LAYER_REGISTRY
 from deforestation_fires.models import DeforestationMapbiomas, Prodes
+from gov.models import Sigef
+from state_layers import national_sources as N
 from state_layers import sources as S
 from state_layers.models import (
+    Cave,
+    IcmbioEmbargo,
+    MiningProcess,
+    NationalConservationUnit,
+    PublicForest,
     StateConservationUnit,
     StateDeforestationAlert,
     StateEmbargo,
     StateSuppressionAuthorization,
 )
 from state_layers.services import formatters as F
+from state_layers.tasks.importers import IcmbioEmbargoImporter, MiningProcessImporter
 
 SQUARE = GEOSGeometry("POLYGON((-46 -7, -45.99 -7, -45.99 -6.99, -46 -6.99, -46 -7))", srid=4674)
 INTERSEC = {"intersection_area_ha": 3.0, "intersection_geom": SQUARE}
@@ -273,3 +281,238 @@ class ConsultaAoVivoTests(SimpleTestCase):
         self.assertEqual(gravados[0].source, "Prodes (consulta ao vivo)")
         self.assertEqual(bulk.call_args.kwargs["unique_fields"], ["hash_id"])
         self.assertGreater(gravados[0].area_ha, 0)
+
+
+
+# --- Bases federais por API ---------------------------------------------------
+
+NOMES_FEDERAIS = {
+    "IcmbioEmbargo": "Base de Embargos do ICMBio",
+    "NationalConservationUnit": "Base de Unidades de Conservação do Brasil (CNUC)",
+    "PublicForest": "Base de Florestas Públicas (CNFP)",
+    "MiningProcess": "Base de Processos Minerários (ANM)",
+    "Cave": "Base de Cavernas (CANIE)",
+}
+
+
+def fontes_federais():
+    return [*N.ICMBIO_EMBARGO_SOURCES, *N.CNUC_SOURCES, *N.CNFP_SOURCES, *N.CAVE_SOURCES]
+
+
+class FontesFederaisTests(SimpleTestCase):
+    def test_uf_pelo_nome(self):
+        self.assertEqual(N.uf_code("Minas Gerais"), "MG")
+        self.assertEqual(N.uf_code("SÃO PAULO"), "SP")
+        self.assertEqual(N.uf_code("to"), "TO")
+        self.assertEqual(N.uf_code("Atlântida"), "")
+        self.assertEqual(N.uf_codes("MINAS GERAIS, RIO DE JANEIRO, SÃO PAULO"), ["MG", "RJ", "SP"])
+
+    def test_rotulos_unicos_e_cabem_no_campo(self):
+        labels = [s.label for s in [*todas_as_fontes(), *fontes_federais()]]
+        self.assertEqual(len(labels), len(set(labels)))
+        self.assertTrue(all(len(label) <= 100 for label in labels))
+
+    def test_cnuc_sem_duplicar_bases_proprias(self):
+        keep = N.CNUC_SOURCES[0].keep
+        # Só do Tocantins: já está nas bases do Naturatins.
+        self.assertFalse(keep(pd.Series({"uf": "TOCANTINS", "esfera": "Federal"})))
+        # Estadual de estado com API própria (GO): já está em StateConservationUnit.
+        self.assertFalse(keep(pd.Series({"uf": "GOIÁS", "esfera": "Estadual"})))
+        # Estadual de estado sem API (MA), federal e municipal: entram.
+        self.assertTrue(keep(pd.Series({"uf": "MARANHÃO", "esfera": "Estadual"})))
+        self.assertTrue(keep(pd.Series({"uf": "GOIÁS", "esfera": "Federal"})))
+        self.assertTrue(keep(pd.Series({"uf": "GOIÁS", "esfera": "Municipal"})))
+        # Federal que cruza o TO e outro estado: entra.
+        self.assertTrue(keep(pd.Series({"uf": "TOCANTINS, MARANHÃO", "esfera": "Federal"})))
+
+    def test_rj_entra_nas_ucs_estaduais(self):
+        rj = next(s for s in S.UC_SOURCES if s.uf == "RJ")
+        self.assertFalse(rj.keep(pd.Series({"jurisdicao": "FEDERAL"})))
+        self.assertTrue(rj.keep(pd.Series({"jurisdicao": "ESTADUAL"})))
+        saida = rj.mapper(pd.Series({"nome": "PARQUE ESTADUAL DA PEDRA BRANCA", "categoria": "PE",
+                                     "tipo_1": "Proteção Integral", "criacao": "1974"}))
+        self.assertEqual(saida["name"], "Parque Estadual Da Pedra Branca")
+        self.assertEqual(saida["legal_act"], "Criada em 1974")
+        self.assertNotIn("RJ", {s.uf for s in N.CNUC_SOURCES})
+        self.assertIn("RJ", N._state_uc_ufs())
+
+    def test_cnfp_sem_terra_indigena_nem_uc(self):
+        keep = N.CNFP_SOURCES[0].keep
+        self.assertTrue(keep(pd.Series({"legenda": "Florestas Não Destinadas"})))
+        self.assertTrue(keep(pd.Series({"legenda": "Assentamento"})))
+        self.assertFalse(keep(pd.Series({"legenda": "Terra Indígena"})))
+        self.assertFalse(keep(pd.Series({"legenda": "Unidade de Conservação"})))
+        self.assertEqual(N.CNFP_SOURCES[0].kind, "wfs_gml")
+
+    def test_embargo_do_icmbio_sem_dados_pessoais(self):
+        linha = pd.Series({
+            "numero_emb": "000005", "serie": "A", "numero_ai": "000005-A", "cpf_cnpj": "01914517970",
+            "autuado": "FULANO DE TAL", "nome_uc": "FLONA do Bom Futuro", "municipio": "Porto Velho", "uf": "RO",
+            "data": "2009-09-20Z", "processo": "02070.001647/2010-31", "desc_inf_1": "SEM LICENÇA",
+            "desc_san_1": "EMBARGO DA ATIVIDADE", "julgamento": None,
+        })
+        saida = N._icmbio_embargo(linha)
+        campos = {f.name for f in IcmbioEmbargo._meta.get_fields()}
+        self.assertTrue(set(saida) <= campos)
+        self.assertEqual(saida["term_number"], "000005-A")
+        self.assertEqual(saida["embargo_date"], "20/09/2009")
+        self.assertEqual(saida["uf"], "RO")
+        self.assertEqual(saida["situation"], "Embargado")
+        self.assertNotIn("FULANO", str(saida))
+        self.assertNotIn("01914517970", str(saida))
+
+    def test_sigmine_sem_titular(self):
+        linha = pd.Series({"processo": "862117/1994", "fase": "CONCESSÃO DE LAVRA", "nome": "FULANO DE TAL",
+                           "subs": "MICAXISTO", "uso": "Demais substâncias", "uf": "GO", "area_ha": 35,
+                           "ult_evento": "418 - CONC LAV"})
+        saida = N.mining_fields(linha)
+        self.assertEqual(saida["phase"], "Concessão de lavra")
+        self.assertEqual(saida["declared_area_ha"], 35.0)
+        self.assertNotIn("FULANO", str(saida))
+        self.assertTrue(set(saida) <= {f.name for f in MiningProcess._meta.get_fields()})
+
+    def test_caverna_vira_circulo_de_250_m(self):
+        src = N.CAVE_SOURCES[0]
+        df = gpd.GeoDataFrame(
+            {"num_canie": ["003555.00927.31.49309"], "nome": ["Abrigo do Declive"], "estado": ["Minas Gerais"],
+             "municipio": ["Pedro Leopoldo"], "nvl_valida": ["Nível 1"]},
+            geometry=[Point(-44.020411, -19.586272)], crs="EPSG:4674",
+        )
+        with mock.patch.object(S, "fetch_wfs", return_value=df):
+            saida = src.fetch()
+        self.assertEqual(len(saida), 1)
+        circulo = saida.geometry.iloc[0]
+        self.assertEqual(circulo.geom_type, "Polygon")
+        self.assertTrue(circulo.contains(Point(-44.020411, -19.586272)))
+        area_ha = gpd.GeoSeries([circulo], crs="EPSG:4674").to_crs(epsg=5880).area.iloc[0] / 10000
+        self.assertAlmostEqual(area_ha, 3.1416 * 250 ** 2 / 10000, delta=0.2)
+        self.assertEqual(src.mapper(saida.iloc[0])["uf"], "MG")
+
+    def test_uf_da_feicao_vale_mais_que_a_da_camada(self):
+        importer = IcmbioEmbargoImporter()
+        src = N.ICMBIO_EMBARGO_SOURCES[0]
+        row = pd.Series({"numero_emb": "1", "uf": "RO", "geometry": Polygon([(0, 0), (1, 0), (1, 1)])})
+        limits = importer._char_limits()
+        obj = importer._build(src, row, None, limits)
+        self.assertEqual(obj.uf, "RO")
+        self.assertEqual(obj.agency, "ICMBio")
+        sem_uf = importer._build(src, pd.Series({"numero_emb": "1", "geometry": row.geometry}), None, limits)
+        self.assertEqual(sem_uf.uf, "BR")
+
+    def test_mineracao_do_tocantins_importa_so_o_to(self):
+        with mock.patch.object(N, "fetch_arcgis_layer") as fetch:
+            MiningProcessImporter().load_dataframe()
+        self.assertEqual(fetch.call_args.kwargs["where"], "UF='TO'")
+
+
+class RegistroFederaisTests(SimpleTestCase):
+    def test_bases_registradas(self):
+        modelos = {b["modelo"]: b for b in BASES_CONFIG}
+        with mock.patch(
+            "analysis.services.analyze_coordinates.overlap.formatter_register.get_disabled_fields_map", return_value={}
+        ):
+            formatters = FormatterRegister().formatters
+        for modelo, nome in NOMES_FEDERAIS.items():
+            self.assertIn(modelo, LAYER_REGISTRY)
+            self.assertEqual(modelos[modelo]["nome_base"], nome)
+            self.assertIsNone(modelos[modelo]["arquivo_upload"])
+            self.assertIn(LAYER_REGISTRY[modelo]["model"], formatters)
+
+    def test_guia_gravidade_e_icone(self):
+        esperado = {
+            "IcmbioEmbargo": (ALERTA, "critical", "🚫", "Embargos do ICMBio"),
+            "NationalConservationUnit": (ATENCAO, "warning", "🏞️", "Unidades de Conservação (cadastro nacional)"),
+            "PublicForest": (ATENCAO, "warning", "🌳", "Florestas públicas"),
+            "MiningProcess": (INFO, "info", "⛏️", "Processos minerários (ANM)"),
+            "Cave": (ATENCAO, "warning", "🦇", "Cavernas"),
+        }
+        for modelo, (nivel, gravidade, icone, titulo) in esperado.items():
+            guia = base_guide(NOMES_FEDERAIS[modelo])
+            self.assertEqual(guia["titulo"], titulo, modelo)
+            self.assertEqual(guia["nivel"], nivel, modelo)
+            self.assertEqual(base_severity(NOMES_FEDERAIS[modelo]), gravidade, modelo)
+            self.assertEqual(base_icon(NOMES_FEDERAIS[modelo]), icone, modelo)
+
+    def test_semaforo_inclui_embargo_do_icmbio_e_uc_do_cnuc(self):
+        rl = {"tem_deficit": False, "avaliada": False}
+        bases = [
+            {"nome_base": NOMES_FEDERAIS["IcmbioEmbargo"], "areas_relevantes": [{"area": 1}]},
+            {"nome_base": NOMES_FEDERAIS["NationalConservationUnit"],
+             "areas_relevantes": [{"nome_uc": "Parque Nacional X"}]},
+        ]
+        checks = build_checklist(bases, rl, None, None)
+        self.assertEqual(checks[0]["status"], ALERTA)
+        uc = next(c for c in checks if c["pergunta"] == "A área fica dentro de uma área protegida?")
+        self.assertEqual(uc["resposta"], "Sim — Parque Nacional X")
+
+
+class FormattersFederaisTests(SimpleTestCase):
+    def _check(self, formatter, obj):
+        saida = formatter.format(obj, INTERSEC)
+        self.assertFalse(CHAVES_RESERVADAS & set(saida))
+        self.assertEqual(saida["area"], 3.0)
+        self.assertTrue(saida["item_info"])
+        return saida
+
+    def test_embargo_icmbio(self):
+        obj = IcmbioEmbargo(uf="RO", agency="ICMBio", term_number="000005-A", embargo_date="20/09/2009",
+                            municipality="Porto Velho", conservation_unit="FLONA do Bom Futuro")
+        saida = self._check(F.IcmbioEmbargoFormatter(), obj)
+        self.assertIn("Embargo ICMBio nº 000005-A", saida["item_info"])
+        self.assertEqual(saida["numero_termo"], "000005-A")
+
+    def test_uc_cnuc(self):
+        obj = NationalConservationUnit(name="Parque Nacional X", category="Parque", sphere="Federal", ufs="MA, PI")
+        saida = self._check(F.NationalConservationUnitFormatter(), obj)
+        self.assertEqual(saida["nome_uc"], "Parque Nacional X")
+        self.assertIn("UC federal", saida["item_info"])
+
+    def test_floresta_publica(self):
+        obj = PublicForest(uf="MA", agency="INCRA", legend="Florestas Não Destinadas", category="GLEBA ARRECADADA",
+                           government="Federal", code="FPB-1")
+        saida = self._check(F.PublicForestFormatter(), obj)
+        self.assertIn("Floresta pública — Florestas Não Destinadas", saida["item_info"])
+
+    def test_processo_minerario(self):
+        obj = MiningProcess(process="862117/1994", phase="Concessão de lavra", substance="Micaxisto", uf="GO")
+        saida = self._check(F.MiningProcessFormatter(), obj)
+        self.assertEqual(saida["processo_minerario"], "862117/1994")
+
+    def test_caverna(self):
+        obj = Cave(uf="MG", agency="CECAV/ICMBio", name="Abrigo do Declive", canie_number="003555")
+        saida = self._check(F.CaveFormatter(), obj)
+        self.assertIn("250 m", saida["item_info"])
+
+
+class ConsultaAoVivoFederaisTests(SimpleTestCase):
+    """SIGEF e SIGMINE fora do TO: só o retângulo da área, sem o Tocantins."""
+    EXTENT = (-46.1, -7.6, -46.0, -7.5)
+
+    def test_sigef_exclui_o_tocantins(self):
+        with mock.patch.object(live_layers, "fetch_wfs") as fetch:
+            fetch.return_value = gpd.GeoDataFrame({"geometry": []}, geometry="geometry", crs="EPSG:4674")
+            live_layers.LIVE_LAYERS[Sigef].fetchers[0](self.EXTENT)
+        self.assertEqual(fetch.call_args.kwargs["cql_filter"],
+                         "BBOX(geometry,-46.1,-7.6,-46.0,-7.5,'EPSG:4674') AND uf_id<>17")
+        self.assertEqual(fetch.call_args.args[1], "geonode:sigef_geo")
+
+    def test_sigmine_exclui_o_tocantins(self):
+        vazio = gpd.GeoDataFrame({"geometry": []}, geometry="geometry", crs="EPSG:4674")
+        with mock.patch.object(N, "fetch_arcgis_layer", return_value=vazio) as fetch:
+            live_layers.LIVE_LAYERS[MiningProcess].fetchers[0](self.EXTENT)
+        self.assertEqual(fetch.call_args.kwargs["where"], "UF<>'TO'")
+        self.assertEqual(fetch.call_args.kwargs["extent"], self.EXTENT)
+
+    def test_grava_parcela_do_sigef(self):
+        df = gpd.GeoDataFrame(
+            {"parcela_codigo": ["9ad7cfba"], "nome_area": ["Fazenda X"], "codigo_imovel": ["930"], "status": ["CERTIFICADA"]},
+            geometry=[Polygon([(-46.05, -7.55), (-46.04, -7.55), (-46.04, -7.54)])], crs="EPSG:4674",
+        )
+        with mock.patch.object(live_layers, "fetch_wfs", return_value=df), \
+                mock.patch.object(Sigef.objects, "bulk_create") as bulk, \
+                mock.patch.object(live_layers.transaction, "atomic"):
+            self.assertIsNone(live_layers.sync_geometry(Sigef, ConsultaAoVivoTests.BALSAS))
+        gravados = bulk.call_args.args[0]
+        self.assertEqual([p.hash_id for p in gravados], ["9ad7cfba"])
+        self.assertEqual(gravados[0].name, "Fazenda X")
+        self.assertEqual(gravados[0].source, "SIGEF (consulta ao vivo)")

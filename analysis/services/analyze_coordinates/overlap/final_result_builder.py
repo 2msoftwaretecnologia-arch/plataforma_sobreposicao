@@ -248,6 +248,11 @@ class FinalResultBuilder:
             "StateSuppressionAuthorization": "Base de Autorizações de Supressão Estaduais",
             "StateConservationUnit": "Base de Unidades de Conservação Estaduais",
             "StateDeforestationAlert": "Base de Alertas de Desmatamento Estaduais",
+            "IcmbioEmbargo": "Base de Embargos do ICMBio",
+            "NationalConservationUnit": "Base de Unidades de Conservação do Brasil (CNUC)",
+            "PublicForest": "Base de Florestas Públicas (CNFP)",
+            "MiningProcess": "Base de Processos Minerários (ANM)",
+            "Cave": "Base de Cavernas (CANIE)",
             "Highways": "Base de Dados de Rodovias",
         }
         return mapping.get(layer.__name__, layer.__name__)
@@ -287,6 +292,11 @@ class FinalResultBuilder:
             "StateSuppressionAuthorization": "#558B2F",
             "StateConservationUnit": "#00695C",
             "StateDeforestationAlert": "#C2185B",
+            "IcmbioEmbargo": "#E64A19",
+            "NationalConservationUnit": "#2E7D32",
+            "PublicForest": "#33691E",
+            "MiningProcess": "#795548",
+            "Cave": "#4E342E",
             "Highways": "#9E9E9E",
         }
         return mapping.get(layer.__name__, "#9E9E9E")

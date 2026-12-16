@@ -467,8 +467,8 @@
           {% endif %}
         </div>
 
-        {% if "Estaduais" in base.nome_base %}
-          {# Bases estaduais (embargos, autorizações, UCs e alertas dos órgãos dos outros estados) #}
+        {% if "Estaduais" in base.nome_base or "ICMBio" in base.nome_base or "CNUC" in base.nome_base or "Florestas Públicas" in base.nome_base or "Processos Minerários" in base.nome_base or "Cavernas" in base.nome_base %}
+          {# Bases estaduais e federais por API (state_layers): embargos, autorizações, UCs, alertas, florestas públicas, mineração e cavernas #}
           {% include "analysis/components/tables/state_layers_table.html" with items=base.areas_relevantes %}
         {% elif "Sigef" in base.nome_base %}
           {% include "analysis/components/tables/sigef_table.html" with items=base.areas_relevantes %}

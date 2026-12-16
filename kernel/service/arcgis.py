@@ -10,14 +10,18 @@ TIMEOUT = 300
 MIN_PAGE_SIZE = 100
 
 
-def fetch_arcgis_layer(layer_url, where="1=1"):
+def fetch_arcgis_layer(layer_url, where="1=1", extent=None, allow_empty=False):
     """Baixa todas as feições de uma camada de Feature Service do ArcGIS
     (`.../FeatureServer/<n>`), em páginas, já em SIRGAS 2000. Usado pelas bases
     que vêm do painel de desmatamento do MPTO (ArcGIS Online).
 
     O servidor limita cada resposta a `maxRecordCount` feições; a paginação vai
     por `resultOffset`, ordenada pelo campo de ID para não repetir nem pular
-    feições entre páginas."""
+    feições entre páginas.
+
+    `extent` (xmin, ymin, xmax, ymax em lon/lat SIRGAS 2000) restringe ao
+    retângulo, para as consultas ao vivo; `allow_empty` devolve um
+    GeoDataFrame vazio em vez de erro quando nada cai no filtro."""
     session = requests.Session()
     meta = session.get(layer_url, params={"f": "json"}, timeout=TIMEOUT)
     meta.raise_for_status()
@@ -25,7 +29,10 @@ def fetch_arcgis_layer(layer_url, where="1=1"):
     if "error" in meta:
         raise ValueError(f"A API do ArcGIS recusou a camada {layer_url}: {meta['error']}")
     page_size = int(meta.get("maxRecordCount") or 1000)
-    order_by = meta.get("objectIdField") or "FID"
+    # Camada de MapServer (ex.: SIGMINE da ANM) não traz `objectIdField`;
+    # o campo de ID vem só na lista de campos, com o tipo OID.
+    oid_fields = [f.get("name") for f in meta.get("fields") or [] if f.get("type") == "esriFieldTypeOID"]
+    order_by = meta.get("objectIdField") or (oid_fields[0] if oid_fields else "FID")
 
     params = {
         "where": where,
@@ -35,6 +42,13 @@ def fetch_arcgis_layer(layer_url, where="1=1"):
         "orderByFields": order_by,
         "f": "geojson",
     }
+    if extent:
+        params.update({
+            "geometry": ",".join(str(v) for v in extent),
+            "geometryType": "esriGeometryEnvelope",
+            "inSR": SRID,
+            "spatialRel": "esriSpatialRelIntersects",
+        })
     frames, offset = [], 0
     while True:
         response = session.get(
@@ -59,6 +73,8 @@ def fetch_arcgis_layer(layer_url, where="1=1"):
             break
         offset += len(features)
     if not frames:
+        if allow_empty:
+            return gpd.GeoDataFrame({"geometry": []}, geometry="geometry", crs=f"EPSG:{SRID}")
         raise ValueError(f"A API não retornou dados da camada {layer_url}.")
     df = gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), crs=f"EPSG:{SRID}")
     return normalize_columns(df)

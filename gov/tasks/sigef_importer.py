@@ -1,14 +1,18 @@
-import geopandas as gpd
 import pandas as pd
 
 from gov.models import Sigef
 from kernel.service.bulk_shapefile_importer import BulkShapefileImporter
-from kernel.service.wfs import fetch_wfs_gml
+from kernel.service.wfs import fetch_wfs
 
-# Imóveis certificados no SIGEF (particulares e públicos) do Tocantins,
-# direto do i3Geo do Acervo Fundiário do INCRA (WFS), sem shapefile.
-I3GEO_URL = "https://acervofundiario.incra.gov.br/i3geo/ogc.php"
-SIGEF_LAYERS = ("certificada_sigef_particular_to", "certificada_sigef_publico_to")
+# Imóveis certificados no SIGEF (particulares e públicos) do Tocantins, direto
+# do GeoServer do geoportal do INCRA (WFS), sem shapefile. Até 12/2026 vinham
+# do i3Geo do Acervo Fundiário (acervofundiario.incra.gov.br), que saiu do ar;
+# o geoportal tem a mesma camada para o Brasil todo, e fora do TO a análise
+# busca só o retângulo da área (ver `live_layers`).
+GEOPORTAL_URL = "https://geoportal.incra.gov.br/geoserver/ows"
+SIGEF_LAYER = "geonode:sigef_geo"
+TOCANTINS_IBGE = 17
+PROPERTIES = "parcela_codigo,nome_area,codigo_imovel,status,uf_id,geometry"
 
 
 class SigefImporter(BulkShapefileImporter):
@@ -20,11 +24,13 @@ class SigefImporter(BulkShapefileImporter):
         return "Nenhum arquivo de sigef foi configurado."
 
     def load_dataframe(self):
-        frames = [
-            fetch_wfs_gml(I3GEO_URL, tema, sort_by="id", extra_params={"tema": tema})
-            for tema in SIGEF_LAYERS
-        ]
-        return gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), crs=frames[0].crs)
+        return fetch_wfs(
+            GEOPORTAL_URL,
+            SIGEF_LAYER,
+            cql_filter=f"uf_id={TOCANTINS_IBGE}",
+            properties=PROPERTIES,
+            sort_by="parcela_codigo",
+        )
 
     def natural_key(self, row):
         return row.get("parcela_codigo")

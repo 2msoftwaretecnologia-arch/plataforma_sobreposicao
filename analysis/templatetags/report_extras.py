@@ -8,6 +8,9 @@ register = template.Library()
 # Ordem importa: mantém correspondência com os mesmos trechos de nome usados
 # em report_print.html para escolher a tabela de cada base.
 _BASE_ICONS = (
+    ("Florestas Públicas", "🌳"),
+    ("Processos Minerários", "⛏️"),
+    ("Cavernas", "🦇"),
     ("Alertas de Desmatamento Estaduais", "🛰️"),
     ("Autorizações de Supressão Estaduais", "✅"),
     ("Alertas de Desmatamento em Tempo Real", "🛰️"),
@@ -61,6 +64,9 @@ def base_icon(nome_base):
 # visualmente (cor/borda) o que exige atenção imediata (embargos,
 # desmatamento) do que é apenas cadastral/informativo.
 _BASE_SEVERITY = (
+    ("Florestas Públicas", "warning"),
+    ("Processos Minerários", "info"),
+    ("Cavernas", "warning"),
     ("Alertas de Desmatamento Estaduais", "critical"),
     ("Autorizações de Supressão Estaduais", "info"),
     ("Alertas de Desmatamento em Tempo Real", "critical"),

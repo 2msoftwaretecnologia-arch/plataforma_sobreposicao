@@ -1,7 +1,8 @@
 """Bases nacionais consultadas ao vivo fora do Tocantins.
 
-PRODES e MapBiomas Alerta são importados inteiros só para o Tocantins (o
-Brasil todo passaria de 3 milhões de polígonos). Para uma área em outro
+PRODES, MapBiomas Alerta, SIGEF (INCRA) e processos minerários (SIGMINE/ANM)
+são importados inteiros só para o Tocantins (o Brasil todo passaria de 3
+milhões de polígonos no PRODES; o SIGEF e o SIGMINE, de centenas de mil). Para uma área em outro
 estado, a análise busca na API só o que cai no retângulo da área, antes de
 cruzar a camada, e grava no banco (upsert pela chave da feição), como o
 SICAR (`car_system/services/sicar_wfs.py`). O banco vira cache: se a API
@@ -29,7 +30,19 @@ from deforestation_fires.tasks.prodes_importer import (
     WFS_URL as PRODES_URL,
     ProdesImporter,
 )
+from gov.models import Sigef
+from gov.tasks.sigef_importer import (
+    GEOPORTAL_URL as SIGEF_URL,
+    PROPERTIES as SIGEF_PROPERTIES,
+    SIGEF_LAYER,
+    TOCANTINS_IBGE,
+    SigefImporter,
+)
+from kernel.service.arcgis import normalize_columns
 from kernel.service.wfs import fetch_wfs
+from state_layers import national_sources
+from state_layers.models import MiningProcess
+from state_layers.tasks.importers import MiningProcessImporter
 
 logger = logging.getLogger(__name__)
 
@@ -82,6 +95,22 @@ def _mapbiomas_fetch(extent):
     )
 
 
+def _sigef_fetch(extent):
+    return fetch_wfs(
+        SIGEF_URL,
+        SIGEF_LAYER,
+        cql_filter=f"{_bbox_cql(extent, 'geometry')} AND uf_id<>{TOCANTINS_IBGE}",
+        properties=SIGEF_PROPERTIES,
+        sort_by="parcela_codigo",
+        page_size=PAGE_SIZE,
+        allow_empty=True,
+    )
+
+
+def _mining_fetch(extent):
+    return normalize_columns(national_sources.fetch_mining(where="UF<>'TO'", extent=extent, allow_empty=True))
+
+
 LIVE_LAYERS = {
     Prodes: LiveLayer(
         model=Prodes,
@@ -103,6 +132,22 @@ LIVE_LAYERS = {
         fetchers=(_mapbiomas_fetch,),
         # A importação do TO deixa hash_id vazio; aqui ele vira a chave do upsert.
         hash_id=lambda row: f"mb:{row.get('alert_code')}" if row.get("alert_code") else None,
+    ),
+    Sigef: LiveLayer(
+        model=Sigef,
+        importer=SigefImporter,
+        label="SIGEF (INCRA)",
+        source="SIGEF (consulta ao vivo)",
+        fetchers=(_sigef_fetch,),
+        hash_id=lambda row: row.get("parcela_codigo"),
+    ),
+    MiningProcess: LiveLayer(
+        model=MiningProcess,
+        importer=MiningProcessImporter,
+        label="cadastro de processos minerários (SIGMINE/ANM)",
+        source="SIGMINE (consulta ao vivo)",
+        fetchers=(_mining_fetch,),
+        hash_id=lambda row: row.get("processo"),
     ),
 }
 

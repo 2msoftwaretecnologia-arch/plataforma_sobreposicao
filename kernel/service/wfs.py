@@ -68,10 +68,13 @@ def fetch_wfs(url, type_name, cql_filter=None, properties=None, sort_by=None,
     return gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), crs=f"EPSG:{SRID}")
 
 
-def fetch_wfs_gml(url, type_name, sort_by, extra_params=None):
+def fetch_wfs_gml(url, type_name, sort_by=None, extra_params=None, page_size=PAGE_SIZE):
     """Como `fetch_wfs`, para servidores MapServer que só entregam GML (ex.:
     i3Geo do Acervo Fundiário do INCRA). A projeção vem no próprio GML; o
-    importador reprojeta para SIRGAS 2000."""
+    importador reprojeta para SIRGAS 2000.
+
+    Sem `sort_by` (camada sem campo único para ordenar, ex.: CNFP do SFB),
+    use uma página maior que a camada: vem tudo numa requisição."""
     # O GML aponta para o esquema no servidor de origem; baixá-lo a cada
     # página é lento (o i3Geo leva dezenas de segundos) e desnecessário.
     pyogrio.set_gdal_config_options({"GML_DOWNLOAD_SCHEMA": "NO"})
@@ -81,9 +84,10 @@ def fetch_wfs_gml(url, type_name, sort_by, extra_params=None):
         "version": "2.0.0",
         "request": "GetFeature",
         "typenames": type_name,
-        "sortby": sort_by,
-        "count": PAGE_SIZE,
+        "count": page_size,
     }
+    if sort_by:
+        params["sortby"] = sort_by
 
     session = requests.Session()
     frames, start = [], 0
@@ -94,9 +98,11 @@ def fetch_wfs_gml(url, type_name, sort_by, extra_params=None):
         if page.empty:
             break
         frames.append(page)
-        if len(page) < PAGE_SIZE:
+        if len(page) < page_size:
             break
-        start += PAGE_SIZE
+        if not sort_by:
+            raise ValueError(f"A camada {type_name} passou de {page_size} feições; sem ordenação não dá para paginar.")
+        start += page_size
     if not frames:
         raise ValueError(f"A API não retornou dados da camada {type_name}.")
     return gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), crs=frames[0].crs)
