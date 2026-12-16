@@ -92,9 +92,16 @@
             }, extra || {});
         }
 
+        // A busca pode passar pela API do SICAR (imóvel fora da base local):
+        // mostra o aviso de "Consultando o SICAR…" se ela demorar.
+        function sicarFetch(url, text) {
+            var req = fetch(url, { credentials: 'same-origin' });
+            return window.SicarBusy ? window.SicarBusy.track(req, text) : req;
+        }
+
         function locateCar(car) {
             if (!cfg.propertyUrl) return Promise.resolve(null);
-            return fetch(cfg.propertyUrl + '?car=' + encodeURIComponent(car), { credentials: 'same-origin' })
+            return sicarFetch(cfg.propertyUrl + '?car=' + encodeURIComponent(car), 'Buscando o imóvel no SICAR…')
                 .then(function (r) {
                     if (r.status === 404) return { status: 'not_found' };
                     if (!r.ok) return null;  // sem acesso ao SICAR, erro do servidor...
@@ -400,7 +407,7 @@
         // Um ponto só: o imóvel do SICAR onde ele cai (o mesmo que a análise usa).
         function locatePoint(point) {
             if (!cfg.propertyUrl) return Promise.resolve(null);
-            return fetch(cfg.propertyUrl + '?lon=' + point[0] + '&lat=' + point[1], { credentials: 'same-origin' })
+            return sicarFetch(cfg.propertyUrl + '?lon=' + point[0] + '&lat=' + point[1], 'Procurando o imóvel do ponto no SICAR…')
                 .then(function (r) {
                     if (r.status === 404) return { status: 'no_property' };
                     if (!r.ok) return null;

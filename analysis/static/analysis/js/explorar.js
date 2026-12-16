@@ -1049,11 +1049,15 @@
                 wmsPane.style.zIndex = 379;
                 wmsPane.style.pointerEvents = 'none';
             }
-            if (!carWmsLayer) carWmsLayer = L.tileLayer(cfg.carWmsUrl, {
-                // 512 px: um quarto dos pedidos ao SICAR (cada imagem leva ~0,6 s lá).
-                pane: 'carWms', minZoom: carMinZoom, maxZoom: 22, tileSize: 512, zoomOffset: -1,
-                updateWhenZooming: false, keepBuffer: 4
-            });
+            if (!carWmsLayer) {
+                carWmsLayer = L.tileLayer(cfg.carWmsUrl, {
+                    // 512 px: um quarto dos pedidos ao SICAR (cada imagem leva ~0,6 s lá).
+                    pane: 'carWms', minZoom: carMinZoom, maxZoom: 22, tileSize: 512, zoomOffset: -1,
+                    updateWhenZooming: false, keepBuffer: 4
+                });
+                // Aviso flutuante enquanto as imagens vêm do SICAR (sicar_busy.js).
+                if (global.SicarBusy) global.SicarBusy.watchTiles(carWmsLayer, 'Carregando os imóveis do CAR no SICAR…');
+            }
             carWmsLayer.addTo(map);
         }
         if (carLayer) {
@@ -1123,8 +1127,9 @@
     function identifyCar(latlng) {
         if (!cfg.propertyUrl || !(carRenderedAt(latlng) || inCarWmsArea(latlng))) return;
         var seq = ++carSeq;
-        fetch(cfg.propertyUrl + '?lon=' + latlng.lng + '&lat=' + latlng.lat, { credentials: 'same-origin' })
-            .then(function (r) { return r.ok ? r.json() : null; })
+        var req = fetch(cfg.propertyUrl + '?lon=' + latlng.lng + '&lat=' + latlng.lat, { credentials: 'same-origin' });
+        if (global.SicarBusy) global.SicarBusy.track(req, 'Consultando o imóvel no SICAR…');
+        req.then(function (r) { return r.ok ? r.json() : null; })
             .then(function (info) {
                 if (seq !== carSeq || !info || !info.geometry || !info.car) return;
                 showHighlight([{ type: 'Feature', geometry: info.geometry }], {
