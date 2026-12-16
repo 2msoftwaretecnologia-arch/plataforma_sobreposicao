@@ -8,6 +8,8 @@ app_name = 'authentication'
 urlpatterns = [
     path('cadastro/', views.RegisterView.as_view(), name='register'),
     path('entrar/', views.CustomLoginView.as_view(), name='login'),
+    path('google/', views.google_login_view, name='google_login'),
+    path('google/retorno/', views.google_retorno_view, name='google_retorno'),
     # Ao sair, volta para a apresentação pública (`/` sem login).
     path('sair/', LogoutView.as_view(next_page='upload_zip_car'), name='logout'),
     path('onboarding/', views.OnboardingView.as_view(), name='onboarding'),

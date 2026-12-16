@@ -696,7 +696,8 @@ Landsat 5/USGS, recortadas uma vez); os polígonos sobre elas são ilustrativos.
     </section>
 
     <footer class="site-footer">
-        <div class="container">TerraView &copy; {% now "Y" %} &mdash; A situação ambiental e da terra do seu imóvel rural, num só mapa.</div>
+        <div class="container">TerraView &copy; {% now "Y" %} &mdash; A situação ambiental e da terra do seu imóvel rural, num só mapa.
+            <a href="{% url 'termos_de_uso' %}">Termos de uso</a> &middot; <a href="{% url 'politica_privacidade' %}">Privacidade</a></div>
     </footer>
 
     <script src="{% static 'analysis/js/landing_page.js' %}?v={{ static_version }}"></script>

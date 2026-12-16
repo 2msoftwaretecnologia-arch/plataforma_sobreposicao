@@ -1397,6 +1397,11 @@ def termos(request):
     return render(request, 'analysis/termos_de_uso.html')
 
 
+def politica_privacidade(request):
+    """Pública: o link vai na tela de consentimento do "Entrar com o Google"."""
+    return render(request, 'analysis/politica_privacidade.html')
+
+
 def landing(request):
     """Apresentação pública da plataforma: o que ela faz, sem precisar entrar."""
     return render(request, 'analysis/landing.html')

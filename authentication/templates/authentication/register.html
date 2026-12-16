@@ -31,6 +31,8 @@
     <h1 class="auth-title">Criar minha conta</h1>
     <p class="auth-subtitle">Depois vamos te fazer algumas perguntas rápidas para personalizar sua experiência.</p>
 
+    {% include 'authentication/_google_botao.html' with texto='Criar conta com o Google' divisor='ou crie com usuário e senha' %}
+
     {% if form.non_field_errors %}
     <div class="auth-alert" role="alert">
         {% for error in form.non_field_errors %}{{ error }}{% endfor %}

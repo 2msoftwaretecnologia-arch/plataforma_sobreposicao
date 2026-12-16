@@ -29,7 +29,15 @@
 <div class="auth-card">
     <p class="auth-eyebrow">Bem-vindo de volta</p>
     <h1 class="auth-title">Entrar na plataforma</h1>
-    <p class="auth-subtitle">Use o usuário e a senha da sua conta.</p>
+    <p class="auth-subtitle">{% if google_login %}Entre com a sua conta do Google ou com o usuário e a senha.{% else %}Use o usuário e a senha da sua conta.{% endif %}</p>
+
+    {% if messages %}
+    <div class="auth-alert" role="alert">
+        {% for message in messages %}{{ message }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
+    </div>
+    {% endif %}
+
+    {% include 'authentication/_google_botao.html' with texto='Entrar com o Google' divisor='ou com usuário e senha' %}
 
     {% if form.non_field_errors %}
     <div class="auth-alert" role="alert">

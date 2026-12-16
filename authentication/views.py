@@ -1,6 +1,8 @@
 import json
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
@@ -15,7 +17,7 @@ from django.views.decorators.http import require_GET, require_POST
 from django.views.generic.edit import CreateView
 
 from .forms import OnboardingForm, RegisterForm
-from . import crm_2m, suporte, tour
+from . import crm_2m, google, suporte, tour
 from .models import ConversaSuporte, MensagemSuporte, UserProfile
 
 
@@ -50,6 +52,7 @@ class RegisterView(CreateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['next'] = self.request.GET.get('next', '')
+        context['google_login'] = google.configurado()
         return context
 
     def get_success_url(self):
@@ -68,6 +71,11 @@ class CustomLoginView(LoginView):
     template_name = 'authentication/login.html'
     redirect_authenticated_user = True
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['google_login'] = google.configurado()
+        return context
+
     def form_valid(self, form):
         ultimo_login = form.get_user().last_login   # login() abaixo atualiza o campo
         response = super().form_valid(form)
@@ -76,6 +84,57 @@ class CustomLoginView(LoginView):
         if primeiro_login_do_dia(ultimo_login):
             self.request.session['swarm_intro'] = True
         return response
+
+
+@require_GET
+def google_login_view(request):
+    """Botão "Entrar com o Google" (login e cadastro): manda para o Google."""
+    if not google.configurado():
+        return redirect('authentication:login')
+    if request.user.is_authenticated:
+        return redirect(_safe_next_url(request) or 'upload_zip_car')
+    return redirect(google.url_autorizacao(request, _safe_next_url(request)))
+
+
+@require_GET
+def google_retorno_view(request):
+    """Volta do Google: entra na conta com o mesmo e-mail ou cria uma nova."""
+    login_url = reverse('authentication:login')
+    if not google.configurado():
+        return redirect(login_url)
+
+    try:
+        next_url = google.conferir_state(request, request.GET.get('state'))
+        if request.GET.get('error'):
+            # "Cancelar" na tela do Google: volta ao login sem alarde.
+            if request.GET['error'] == 'access_denied':
+                return redirect(f'{login_url}?{urlencode({"next": next_url})}' if next_url else login_url)
+            raise google.ErroGoogle('O Google não concluiu o login. Tente de novo.')
+        code = request.GET.get('code')
+        if not code:
+            raise google.ErroGoogle('O Google não concluiu o login. Tente de novo.')
+        perfil_google = google.perfil_do_codigo(request, code)
+        user, criado = google.usuario_do_perfil(perfil_google)
+    except google.ErroGoogle as erro:
+        messages.error(request, str(erro))
+        return redirect(login_url)
+
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    if not profile.nome:
+        nome = google.nome_completo(perfil_google)
+        if nome:
+            profile.nome = nome
+            profile.save(update_fields=['nome'])
+
+    ultimo_login = user.last_login   # login() abaixo atualiza o campo
+    login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+    if primeiro_login_do_dia(ultimo_login):
+        request.session['swarm_intro'] = True
+
+    if criado or not profile.onboarding_completo:
+        onboarding_url = reverse('authentication:onboarding')
+        return redirect(f'{onboarding_url}?{urlencode({"next": next_url})}' if next_url else onboarding_url)
+    return redirect(next_url or 'upload_zip_car')
 
 
 class OnboardingView(View):

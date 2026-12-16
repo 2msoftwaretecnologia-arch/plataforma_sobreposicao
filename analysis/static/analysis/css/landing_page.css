@@ -909,6 +909,13 @@ section { padding: 92px 0; }
 }
 
 /* ===== Rodapé ===== */
+.site-footer a {
+  color: rgba(251, 248, 240, 0.8);
+  font-weight: 600;
+}
+
+.site-footer a:hover { color: var(--gold-400); }
+
 .site-footer {
   padding: 30px 0;
   background: var(--green-950);

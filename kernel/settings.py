@@ -239,6 +239,12 @@ PLANET_WMS_URL = config('PLANET_WMS_URL', default='')
 PLANET_API_KEY = config('PLANET_API_KEY', default='')
 COPERNICUS_WMS_URL = config('COPERNICUS_WMS_URL', default='')
 GOOGLE_MAPS_API_KEY = config('GOOGLE_MAPS_API_KEY', default='')
+
+# Entrar / criar conta com o Google (authentication/google.py). Sem os dois,
+# o botão não aparece. O redirect padrão é <host>/auth/google/retorno/.
+GOOGLE_OAUTH_CLIENT_ID = config('GOOGLE_OAUTH_CLIENT_ID', default='').strip()
+GOOGLE_OAUTH_CLIENT_SECRET = config('GOOGLE_OAUTH_CLIENT_SECRET', default='').strip()
+GOOGLE_OAUTH_REDIRECT_URI = config('GOOGLE_OAUTH_REDIRECT_URI', default='').strip()
 # CAR consultado ao vivo no WFS do SICAR (car_system/services/sicar_wfs.py):
 # a cada análise os imóveis da área são baixados e gravados em
 # tb_registro_sicar, que funciona como cache e reserva se o WFS cair.
@@ -293,7 +299,7 @@ STATICFILES_DIRS = [
     ] if path.exists()
 ]
 
-STATIC_VERSION = config("STATIC_VERSION", default="20261130")
+STATIC_VERSION = config("STATIC_VERSION", default="20261216")
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / "media"

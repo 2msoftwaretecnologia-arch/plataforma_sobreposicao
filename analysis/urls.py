@@ -58,5 +58,6 @@ urlpatterns = [
     # Provedores OGC (planet, copernicus): ver OGC_PROVIDERS em imagery_service.py.
     path('imagens/<str:provider>/camadas/', login_required(views.ProviderLayersView.as_view()), name='imagery_provider_layers'),
     path('imagens/<str:provider>/<str:layer>/<int:z>/<int:x>/<int:y>', login_required(views.ProviderTileView.as_view()), name='imagery_provider_tile'),
-    path('termos/', views.termos, name='termos_de_uso')
+    path('termos/', views.termos, name='termos_de_uso'),
+    path('privacidade/', views.politica_privacidade, name='politica_privacidade'),
 ]

@@ -1,0 +1,137 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br">
+{% comment %}
+Política de Privacidade (pública, sem login). O link vai na configuração do
+"Entrar com o Google" (Google Cloud → Branding) e nos rodapés das telas de
+acesso. Ao mudar o que a plataforma coleta, atualizar esta página e a data.
+{% endcomment %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Política de Privacidade | TerraView</title>
+    <link rel="icon" type="image/png" href="{% static 'analysis/images/favicon.png' %}">
+    <link rel="stylesheet" type="text/css" href="{% static 'analysis/css/termos_de_uso.css' %}?v={{ static_version }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <main class="content-wrapper">
+        <div class="container">
+            <article class="terms-content">
+                <header class="terms-header">
+                    <h1>Política de Privacidade</h1>
+                    <p class="last-updated">Última atualização: 16 de dezembro de 2026</p>
+                </header>
+
+                <p>Esta política explica quais dados pessoais a plataforma <strong>TerraView</strong> (o "Serviço") coleta, para que os usa, com quem os compartilha e como você pode exercer os seus direitos, nos termos da Lei Geral de Proteção de Dados Pessoais (Lei nº 13.709/2018, "LGPD").</p>
+
+                <section id="quem-somos">
+                    <h2>1. Quem somos</h2>
+                    <p>O TerraView é desenvolvido e operado pela <strong>2M Software</strong> ("nós"), que é a controladora dos dados pessoais tratados no Serviço. Para qualquer assunto sobre privacidade, inclusive falar com o nosso encarregado de dados, escreva para <a href="mailto:2msoftware.tecnologia@gmail.com">2msoftware.tecnologia@gmail.com</a>.</p>
+                </section>
+
+                <section id="dados-coletados">
+                    <h2>2. Dados que coletamos</h2>
+                    <p><strong>Dados da conta.</strong> Nome de usuário e senha (guardada de forma cifrada; nós não conseguimos lê-la). Se você entrar com o Google, recebemos apenas o seu nome, o seu endereço de e-mail e a confirmação de que esse e-mail foi verificado pelo Google.</p>
+                    <p><strong>Questionário inicial.</strong> Nome, WhatsApp (opcional), município de atuação, profissão, forma de trabalho e empresa, volume de análises esperado, objetivos de uso, como conheceu a plataforma e se aceita ser contatado.</p>
+                    <p><strong>Análises.</strong> O que você informa para analisar um imóvel: número do CAR, coordenadas, desenhos no mapa, códigos de parcela do SIGEF e arquivos enviados (shapefile, KML/KMZ, PDF do recibo ou do demonstrativo do CAR). Guardamos o resultado de cada análise e o seu histórico de buscas para que você possa reabri-los.</p>
+                    <p><strong>Uso da plataforma.</strong> Quais telas e funções você usa (por exemplo, relatório, imagens de satélite, visão 3D), com data e hora, para entendermos o uso e melhorarmos o Serviço.</p>
+                    <p><strong>Suporte.</strong> As mensagens e arquivos que você envia pelo botão de suporte, a página em que estava e o tipo de navegador, para podermos responder.</p>
+                    <p><strong>Assistentes de IA.</strong> Se você conectar o TerraView a um assistente (como Claude ou ChatGPT), registramos a autorização dada e as análises pedidas por meio dele.</p>
+                    <p><strong>Registros de acesso.</strong> Endereço IP, data e hora de acesso, que guardamos por 6 meses, como exige o Marco Civil da Internet (Lei nº 12.965/2014).</p>
+                </section>
+
+                <section id="google">
+                    <h2>3. Entrar com o Google</h2>
+                    <p>O botão "Entrar com o Google" pede ao Google somente as permissões básicas de identificação (<em>openid</em>, <em>email</em> e <em>profile</em>). Não recebemos a sua senha do Google e não temos acesso ao seu Gmail, Google Drive, contatos, agenda ou qualquer outro dado da sua conta Google.</p>
+                    <p>O nome e o e-mail recebidos são usados apenas para criar a sua conta, permitir que você entre nela e preencher o seu nome no questionário inicial. O uso e a transferência dessas informações seguem a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Política de Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de Uso Limitado. Você pode remover o acesso do TerraView a qualquer momento em <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.</p>
+                </section>
+
+                <section id="finalidades">
+                    <h2>4. Para que usamos os dados</h2>
+                    <ul>
+                        <li>Criar e manter a sua conta e permitir o acesso (execução do contrato, art. 7º, V, da LGPD).</li>
+                        <li>Realizar as análises pedidas, guardar o histórico e gerar relatórios e arquivos (execução do contrato).</li>
+                        <li>Responder chamados de suporte (execução do contrato).</li>
+                        <li>Entender como a plataforma é usada, corrigir erros, prevenir abusos e manter a segurança (legítimo interesse, art. 7º, IX).</li>
+                        <li>Cumprir obrigações legais, como a guarda dos registros de acesso (art. 7º, II).</li>
+                        <li>Entrar em contato com novidades e ofertas, somente se você aceitar no questionário (consentimento, art. 7º, I). Você pode retirar esse aceite quando quiser.</li>
+                    </ul>
+                    <p>Não vendemos dados pessoais e não os usamos para publicidade de terceiros.</p>
+                </section>
+
+                <section id="compartilhamento">
+                    <h2>5. Com quem compartilhamos</h2>
+                    <ul>
+                        <li><strong>Hospedagem e infraestrutura:</strong> o provedor dos servidores onde o Serviço funciona, que trata os dados apenas para mantê-lo no ar.</li>
+                        <li><strong>Google:</strong> quando você usa o "Entrar com o Google".</li>
+                        <li><strong>Fontes de mapas, imagens e bases públicas:</strong> para mostrar o mapa e cruzar a área, o Serviço consulta provedores de mapas e imagens de satélite e bases oficiais (como SICAR, INCRA, INPE, MapBiomas, IBAMA, ICMBio, ANM e órgãos estaduais). Essas consultas levam a localização ou o contorno da área analisada, não o seu nome ou e-mail. Ao carregar o mapa, o seu navegador também se comunica diretamente com alguns desses provedores, que podem ver o seu endereço IP.</li>
+                        <li><strong>Assistentes de IA:</strong> somente se você conectar o TerraView a um deles; nesse caso, os resultados das análises que você pedir são enviados ao assistente escolhido, sujeito à política de privacidade dele.</li>
+                        <li><strong>Autoridades:</strong> quando exigido por lei ou por ordem judicial.</li>
+                    </ul>
+                    <p>Alguns desses fornecedores podem tratar dados fora do Brasil. Nesses casos, a transferência é feita nas hipóteses permitidas pelo art. 33 da LGPD.</p>
+                </section>
+
+                <section id="dados-de-terceiros">
+                    <h2>6. Dados de terceiros nos arquivos enviados</h2>
+                    <p>Documentos como o recibo do CAR podem conter dados de outras pessoas (por exemplo, nome e CPF/CNPJ dos proprietários do imóvel). Ao enviá-los, você declara ter uma base legal para isso, como o pedido ou a autorização do titular ou o seu trabalho profissional para ele. Usamos esses dados apenas para fazer a análise que você pediu.</p>
+                </section>
+
+                <section id="retencao">
+                    <h2>7. Por quanto tempo guardamos</h2>
+                    <p>Guardamos os dados da conta, o histórico e os resultados das análises enquanto a sua conta estiver ativa. Se você pedir a exclusão da conta, apagamos ou anonimizamos os seus dados em até 30 dias, exceto o que precisarmos manter para cumprir obrigações legais (como os registros de acesso, pelo prazo da lei) ou para exercer direitos em processos.</p>
+                </section>
+
+                <section id="seguranca">
+                    <h2>8. Segurança</h2>
+                    <p>Usamos conexão cifrada (HTTPS), senhas guardadas com criptografia, acesso restrito aos servidores e ao banco de dados e registros de auditoria. Nenhum sistema é totalmente imune a incidentes; se ocorrer algum que possa causar risco ou dano relevante a você, avisaremos você e a Autoridade Nacional de Proteção de Dados (ANPD), como prevê a LGPD.</p>
+                </section>
+
+                <section id="direitos">
+                    <h2>9. Seus direitos</h2>
+                    <p>Pela LGPD (art. 18), você pode pedir a qualquer momento:</p>
+                    <ul>
+                        <li>confirmação de que tratamos os seus dados e acesso a eles;</li>
+                        <li>correção de dados incompletos, inexatos ou desatualizados;</li>
+                        <li>anonimização, bloqueio ou eliminação de dados desnecessários ou tratados em desacordo com a lei;</li>
+                        <li>portabilidade dos dados;</li>
+                        <li>eliminação dos dados tratados com base no seu consentimento e informação sobre a possibilidade de não consentir;</li>
+                        <li>informação sobre com quem compartilhamos os seus dados;</li>
+                        <li>revogação do consentimento.</li>
+                    </ul>
+                    <p>Para exercer esses direitos, inclusive excluir a sua conta, escreva para <a href="mailto:2msoftware.tecnologia@gmail.com">2msoftware.tecnologia@gmail.com</a> ou use o botão de suporte dentro da plataforma. Você também pode reclamar à ANPD.</p>
+                </section>
+
+                <section id="cookies">
+                    <h2>10. Cookies e armazenamento no navegador</h2>
+                    <p>Usamos apenas cookies necessários para o funcionamento: o de sessão, que mantém você conectado, e o de proteção contra ataques (CSRF). Não usamos cookies de publicidade nem de rastreamento de terceiros. Os desenhos que você faz no mapa e algumas preferências de tela ficam guardados no próprio navegador (armazenamento local) e não são enviados a nós até que você peça uma análise.</p>
+                </section>
+
+                <section id="menores">
+                    <h2>11. Menores de idade</h2>
+                    <p>O Serviço é destinado a profissionais e não é dirigido a menores de 18 anos.</p>
+                </section>
+
+                <section id="alteracoes">
+                    <h2>12. Alterações desta política</h2>
+                    <p>Podemos atualizar esta política para refletir mudanças no Serviço ou na lei. A data da última atualização fica no topo da página; mudanças relevantes serão avisadas na plataforma.</p>
+                </section>
+
+                <section id="contato">
+                    <h2>13. Contato</h2>
+                    <p>
+                        2M Software<br>
+                        E-mail: <a href="mailto:2msoftware.tecnologia@gmail.com">2msoftware.tecnologia@gmail.com</a>
+                    </p>
+                </section>
+
+                <div class="back-button-wrapper">
+                    <a class="back-button" href="{% url 'landing' %}">Voltar ao TerraView</a>
+                </div>
+            </article>
+        </div>
+    </main>
+</body>
+</html>
